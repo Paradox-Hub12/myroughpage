@@ -7512,7 +7512,21 @@
        without them the earlier trainers are unchanged:   showLoc: true -> in Test the highlighted point's place.loc words
        are shown in the clue line (by default they are read to screen readers only);   txt.rightIs -> the wrong-answer
        words before the right answer (default 'The right soil is');   txt.kind -> the word after the answer in the
-       screen-reader texts (default 'soil'; '' -> '<answer>, an example location'). */
+       screen-reader texts (default 'soil'; '' -> '<answer>, an example location').
+       More generic options for the 'clue -> tap a point' step (Geography Ch 5, T08-V22 map-points trainer, 22 places,
+       content/C10-GEO-CH05/diagrams/_src); without them the earlier trainers are unchanged:
+         insets: [{id, label, w, h, pts, rect}] -> several enlarged boxes (place.box = id; the static svg carries one
+           g.mp-box[data-box=id] per box). Each box has a button over its rectangle on the main map (rect = [x0, y0, x1, y1]
+           in main-map units; at least 44 x 44 px) and a tab above the box area; ONE box shows at a time (none at first);
+           a rectangle or a tab opens its box and moves focus to its first point (a tab of the open box closes it);
+           Escape inside a box returns focus to its tab; each new clue starts with every box closed; a wrong answer
+           opens the right point's box. With side: true the open box sits beside the main map in landscape.
+         sets: [{label, keys, all?}] -> a row of set buttons in Test; Test runs only the chosen set (default: the set
+           with all: true, else the first); counts and the score use the set's size; switching set ends the run with
+           no score and starts the new set.
+         place.kind -> Learn names a point 'Point N of M: <name>, <kind>, <state>';   txt.ask -> a line under the clue;
+         txt.wrong -> the words after '✘ Not quite.' (default 'The right place is shown on the map:');
+         txt.boxes / txt.boxHint / txt.sets -> the tab row's name, the hint while every box is closed, the set row's name. */
   function initMp() {
     $$('svg[data-mp]').forEach(function (svg) {
       var art = svg.closest('.fig-art'); if (!art || art.getAttribute('data-mp-on')) return;
@@ -7534,33 +7548,62 @@
     var fig = art.closest('.fig'), bid = fig ? fig.getAttribute('data-block-id') || '' : '';
     if (fig) fig.classList.add('fig--mp');
     var CH = D.kind === 'choose' && D.choices, HAS_INS = !!D.inset, TX = D.txt || {}, N = D.places.length;
+    var INS = !CH && !HAS_INS && Array.isArray(D.insets) && D.insets.length ? D.insets : null;
+    var SETS = !CH && Array.isArray(D.sets) && D.sets.length ? D.sets : null;
     var RIGHT_IS = TX.rightIs != null ? TX.rightIs : 'The right soil is', KIND = TX.kind != null ? TX.kind : 'soil';
     function ans(p) { return p.soil + (KIND ? ' ' + KIND : ''); }
     var P = {}, ORDER = [];
     D.places.forEach(function (p) { P[p.key] = p; ORDER.push(p.key); });
-    var S = { mode: /-WRAPUP\./.test(bid) ? 'test' : 'learn', list: false, sel: null, order: [], i: 0, done: {}, score: 0, wrong: [], last: '' };
+    var S = { mode: /-WRAPUP\./.test(bid) ? 'test' : 'learn', list: false, sel: null, order: [], i: 0, done: {}, score: 0, wrong: [], last: '', n: N, set: 0, box: null };
+    if (SETS) SETS.forEach(function (st, i) { if (st.all) S.set = i; });
+    function inBox(k) { return INS ? P[k].box || null : null; }
     var mainG = src.querySelector('.mp-main'), insG = src.querySelector('.mp-ins');
     var insHTML = insG ? insG.innerHTML.replace(/mpclip0/g, uid + '-clip') : '';
     var root = document.createElement('div');
-    var SIDE = !CH && HAS_INS && D.side === true;
-    root.className = 'mp' + (CH ? ' mp--choose' : '') + (!CH && !HAS_INS ? ' mp--one' : '') + (SIDE ? ' mp--side' : '');
+    var SIDE = !CH && (HAS_INS || INS) && D.side === true;
+    root.className = 'mp' + (CH ? ' mp--choose' : '') + (!CH && !HAS_INS && !INS ? ' mp--one' : '') + (SIDE ? ' mp--side' : '') + (INS ? ' mp--boxes' : '');
+    var BX = {};
+    if (INS) INS.forEach(function (b) { BX[b.id] = b; });
     function ptBtn(k, where) {
-      var p = P[k], xy = where === 'main' ? D.main.pts[k] : D.inset.pts[k], w = where === 'main' ? D.main.w : D.inset.w, h = where === 'main' ? D.main.h : D.inset.h;
+      var p = P[k], G = where === 'main' ? D.main : where === 'inset' ? D.inset : BX[where], xy = G.pts[k], w = G.w, h = G.h;
       return '<button type="button" class="mp-pt' + (p.lab === 'l' ? ' mp-pt--l' : '') + '" data-k="' + k + '" style="left:' + (100 * xy[0] / w).toFixed(3) + '%;top:' + (100 * xy[1] / h).toFixed(3) + '%">' +
         '<span class="mp-ring" aria-hidden="true"></span><span class="mp-mark" aria-hidden="true"></span><span class="mp-lab" aria-hidden="true"></span></button>';
     }
-    var mainKeys = ORDER.filter(function (k) { return !P[k].gujarat; }), insKeys = ORDER.filter(function (k) { return P[k].gujarat; });
+    var mainKeys = ORDER.filter(function (k) { return INS ? !inBox(k) : !P[k].gujarat; }), insKeys = ORDER.filter(function (k) { return !INS && P[k].gujarat; });
+    function boxSvg(b) {
+      var g = src.querySelector('.mp-box[data-box="' + b.id + '"]');
+      return g ? g.innerHTML.replace(new RegExp('mpclip' + b.id, 'g'), uid + '-clip-' + b.id) : '';
+    }
+    function pc(v, of) { return (100 * v / of).toFixed(3) + '%'; }
+    var boxesHTML = !INS ? '' :
+      '<div class="mp-insw mp-bxw" style="--iw:' + Math.max.apply(null, INS.map(function (b) { return b.w; })) + 'px">' +
+        '<div class="mp-tabs" role="group" aria-label="' + mpEsc(TX.boxes || 'Enlarged boxes') + '">' +
+        INS.map(function (b) { return '<button type="button" class="mp-tab" data-b="' + b.id + '" aria-pressed="false" aria-controls="' + uid + '-b-' + b.id + '">' + mpEsc(b.label) + '</button>'; }).join('') + '</div>' +
+        '<p class="mp-bxhint">' + mpEsc(TX.boxHint || 'Open an enlarged box: tap its rectangle on the map, or its tab.') + '</p>' +
+        INS.map(function (b) {
+          return '<div class="mp-mapw mp-box" id="' + uid + '-b-' + b.id + '" data-b="' + b.id + '" role="group" aria-label="' + mpEsc('Enlarged box: ' + b.label) + '" tabindex="-1" hidden style="max-width:' + b.w + 'px">' +
+            '<svg class="dg mp-map" viewBox="0 0 ' + b.w + ' ' + b.h + '" aria-hidden="true" focusable="false">' + boxSvg(b) + '</svg>' +
+            ORDER.filter(function (k) { return inBox(k) === b.id; }).map(function (k) { return ptBtn(k, b.id); }).join('') + '</div>';
+        }).join('') + '</div>';
+    var rectsHTML = !INS ? '' : INS.map(function (b) {
+      var r = b.rect, n = ORDER.filter(function (k) { return inBox(k) === b.id; }).length;
+      return '<button type="button" class="mp-rbox" data-b="' + b.id + '" aria-pressed="false" aria-label="' + mpEsc('Enlarged box: ' + b.label + ', ' + n + ' places. Open it') + '" style="left:' +
+        pc((r[0] + r[2]) / 2, D.main.w) + ';top:' + pc((r[1] + r[3]) / 2, D.main.h) + ';width:max(44px, ' + pc(r[2] - r[0], D.main.w) + ');height:max(44px, ' + pc(r[3] - r[1], D.main.h) + ')">' +
+        '<span class="mp-ring" aria-hidden="true"></span></button>';
+    }).join('');
     root.innerHTML =
       '<div class="mp-top"><div class="mp-modes" role="group" aria-label="Mode">' +
         '<button type="button" class="mp-mode" data-m="learn" aria-pressed="false">Learn</button>' +
         '<button type="button" class="mp-mode" data-m="test" aria-pressed="false">Test</button></div>' +
         (D.list === false ? '' : '<button type="button" class="mp-listbtn" aria-pressed="false">List view</button>') + '</div>' +
+      (SETS ? '<div class="mp-sets" role="group" aria-label="' + mpEsc(TX.sets || 'Test set') + '" hidden>' +
+        SETS.map(function (st, i) { return '<button type="button" class="mp-set" data-s="' + i + '" aria-pressed="false">' + mpEsc(st.label) + '</button>'; }).join('') + '</div>' : '') +
       '<div class="mp-cluebar"><p class="mp-clue"></p></div>' +
       '<div class="mp-stage">' +
         '<div class="mp-mapw mp-mainw"><svg class="dg mp-map" viewBox="0 0 ' + D.main.w + ' ' + D.main.h + '" aria-hidden="true" focusable="false">' + (mainG ? mainG.innerHTML : '') + '</svg>' +
           mainKeys.map(function (k) { return ptBtn(k, 'main'); }).join('') +
           (HAS_INS ? '<button type="button" class="mp-gbox" style="left:' + (100 * D.main.gbox[0] / D.main.w).toFixed(3) + '%;top:' + (100 * D.main.gbox[1] / D.main.h).toFixed(3) + '%" aria-label="Enlarged box: three places close together. Go to the enlarged map">' +
-          '<span class="mp-ring" aria-hidden="true"></span></button>' : '') + '</div>' +
+          '<span class="mp-ring" aria-hidden="true"></span></button>' : '') + rectsHTML + '</div>' + boxesHTML +
         (HAS_INS ? '<div class="mp-mapw mp-insw" id="' + uid + '-ins" style="max-width:' + D.inset.w + 'px;--iw:' + D.inset.w + 'px"><p class="mp-instl" aria-hidden="true">Enlarged box</p><svg class="dg mp-map" viewBox="0 0 ' + D.inset.w + ' ' + D.inset.h + '" aria-hidden="true" focusable="false">' + insHTML + '</svg>' +
           insKeys.map(function (k) { return ptBtn(k, 'inset'); }).join('') + '</div>' : '') +
         (CH ? '<div class="mp-choose" role="group" aria-label="' + mpEsc(TX.choicesLabel || 'Choose the answer') + '" hidden>' +
@@ -7577,12 +7620,34 @@
     var stage = $('.mp-stage', root), listW = $('.mp-list', root), lbtns = $('.mp-lbtns', root), listBtn = $('.mp-listbtn', root);
     var out = $('.mp-out', root), mainW = $('.mp-mainw', root), insW = $('.mp-insw', root), chooseW = $('.mp-choose', root);
     var chBtns = CH ? $$('.mp-ch', root) : [];
+    var setsW = $('.mp-sets', root), bxW = {}, tabs = {}, rects = {}, hint = $('.mp-bxhint', root);
+    if (INS) INS.forEach(function (b) {
+      bxW[b.id] = $('.mp-box[data-b="' + b.id + '"]', root); tabs[b.id] = $('.mp-tab[data-b="' + b.id + '"]', root); rects[b.id] = $('.mp-rbox[data-b="' + b.id + '"]', root);
+    });
+    /* several enlarged boxes (option insets): one open at a time (or none) */
+    function openBox(id, focus, quiet) {
+      if (!INS) return;
+      S.box = id || null;
+      INS.forEach(function (b) {
+        var on = b.id === S.box; bxW[b.id].hidden = !on;
+        tabs[b.id].setAttribute('aria-pressed', on ? 'true' : 'false'); rects[b.id].setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      hint.hidden = !!S.box;
+      if (!S.box) return;
+      trimTargets();
+      ORDER.forEach(function (k) { if (inBox(k) === S.box && $('.mp-lab', pts[k]).textContent) fitLab(pts[k]); });
+      var bw = bxW[S.box];
+      if (!quiet && bw.scrollIntoView) bw.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+      if (focus) { var f = ORDER.filter(function (k) { return inBox(k) === S.box; })[0]; (f ? pts[f] : bw).focus({ preventScroll: true }); }
+      if (!quiet) say('Enlarged box: ' + BX[S.box].label + ', ' + ORDER.filter(function (k) { return inBox(k) === S.box; }).length + ' points.');
+    }
     var wideMq = window.matchMedia ? window.matchMedia('(min-width: 720px)') : null;
     var sideMq = SIDE && window.matchMedia ? window.matchMedia('(orientation: landscape) and (min-width: 560px)') : null;
     /* the result panel sits right under the map that was tapped (phones), under both maps (wide), under the list (list
        view); in the 'choose' trainer always under the stage (the map and the answer buttons) */
     function placeOut(k) {
-      var after = S.list ? listW : !CH && !HAS_INS ? mainW : sideMq && sideMq.matches ? insW : CH || (wideMq && wideMq.matches) || !k ? stage : (P[k].gujarat ? insW : mainW);
+      var after = S.list ? listW : INS ? (sideMq && sideMq.matches ? insW : (wideMq && wideMq.matches) || !k ? stage : (inBox(k) ? insW : mainW))
+        : !CH && !HAS_INS ? mainW : sideMq && sideMq.matches ? insW : CH || (wideMq && wideMq.matches) || !k ? stage : (P[k].gujarat ? insW : mainW);
       if (after === stage || after === listW) after.parentNode.insertBefore(out, after.nextSibling);
       else after.parentNode.insertBefore(out, after.nextSibling);
       show(out, !!fb.innerHTML);
@@ -7618,7 +7683,7 @@
         if (CH) {
           b.setAttribute('aria-label', S.mode === 'learn' ? 'Point ' + p.n + ' of ' + N + ': ' + ans(p) + ', ' + p.loc : 'Point ' + p.n + ' of ' + N);
           if (S.mode === 'test') b.setAttribute('tabindex', '-1'); else b.removeAttribute('tabindex');
-        } else b.setAttribute('aria-label', S.mode === 'learn' ? 'Point ' + p.n + ' of ' + N + ': ' + p.name + ', ' + p.state : 'Point ' + p.n + ' of ' + N + (p.loc ? ' — ' + p.loc : ''));
+        } else b.setAttribute('aria-label', S.mode === 'learn' ? 'Point ' + p.n + ' of ' + N + ': ' + p.name + (p.kind ? ', ' + p.kind : '') + ', ' + p.state : 'Point ' + p.n + ' of ' + N + (p.loc ? ' — ' + p.loc : ''));
       });
     }
     function clearMarks() {
@@ -7639,12 +7704,14 @@
       if (listBtn) listBtn.setAttribute('aria-pressed', S.list ? 'true' : 'false');
       show(stage, !S.list); show(listW, S.list);
       if (chooseW) show(chooseW, S.mode === 'test');
+      if (setsW) { show(setsW, S.mode === 'test'); $$('.mp-set', root).forEach(function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-s') === S.set ? 'true' : 'false'); }); }
       names();
       listRender();
     }
     function focusFirst() { if (chBtns[0]) chBtns[0].focus({ preventScroll: true }); }
     function startTest(focus) {
-      S.order = mpShuffle(ORDER.slice(), S.last); S.last = S.order.join(); S.i = 0; S.done = {}; S.score = 0; S.wrong = [];
+      var pool = SETS ? SETS[S.set].keys.filter(function (k) { return P[k]; }) : ORDER;
+      S.order = mpShuffle(pool.slice(), S.last); S.last = S.order.join(); S.i = 0; S.done = {}; S.score = 0; S.wrong = []; S.n = S.order.length;
       clearMarks(); askClue(false, focus);
     }
     function askText(k) { var p = P[k]; return 'Point ' + p.n + ' of ' + N + ' — ' + p.loc + '. ' + (TX.ask || ''); }
@@ -7654,7 +7721,8 @@
         var p = P[k];
         clue.innerHTML = '<span class="mp-cn">Point ' + p.n + ' of ' + N + '</span><span class="' + (D.showLoc ? 'mp-loc' : 'mp-sr') + '"> — ' + mpEsc(p.loc) + '.</span> ' +
           mpEsc(TX.ask || '') + ' <span class="mp-prog">(question ' + (S.i + 1) + ' of ' + N + ')</span>';
-      } else clue.innerHTML = '<span class="mp-cn">Clue ' + (S.i + 1) + ' of ' + N + '</span> ' + mpEsc(P[k].clue);
+      } else clue.innerHTML = '<span class="mp-cn">Clue ' + (S.i + 1) + ' of ' + S.n + '</span> ' + mpEsc(P[k].clue) + (TX.ask ? '<span class="mp-ask">' + mpEsc(TX.ask) + '</span>' : '');
+      if (INS) openBox(null);
       clearMarks(); fb.innerHTML = ''; show(next, false); show(again, false); show(out, false);
       $$('.mp-lb', root).forEach(function (b) { b.disabled = false; b.classList.remove('is-right', 'is-wrong'); });
       if (CH) {
@@ -7662,7 +7730,7 @@
         chBtns.forEach(function (b) { b.disabled = false; b.classList.remove('is-right', 'is-wrong'); b.removeAttribute('aria-describedby'); });
         if (focus) focusFirst();
         if (announce) say(askText(k));
-      } else if (announce) say('Clue ' + (S.i + 1) + ' of ' + N + ': ' + P[k].clue);
+      } else if (announce) say('Clue ' + (S.i + 1) + ' of ' + S.n + ': ' + P[k].clue);
     }
     function revisePart() {
       if (CH) return S.wrong.map(function (w) { return P[w].name + ' (' + P[w].loc + ')'; });
@@ -7671,7 +7739,7 @@
     function finish(last) {
       if (last) {
         var rev = revisePart();
-        fb.innerHTML += '<p class="mp-score"><b>' + mpEsc(TX.score || 'Your score') + ': ' + S.score + ' out of ' + N + '</b></p>' +
+        fb.innerHTML += '<p class="mp-score"><b>' + mpEsc(TX.score || 'Your score') + ': ' + S.score + ' out of ' + S.n + '</b></p>' +
           '<p class="mp-rev">' + (rev.length ? mpEsc(TX.revise || 'Places to revise') + ': ' + mpEsc(rev.join(', ')) + '.' : mpEsc(TX.allRight || 'All eight right. Well done!')) + '</p>';
         show(again, true);
       } else show(next, true);
@@ -7704,18 +7772,19 @@
       if (ok) S.score++; else S.wrong.push(want);
       pts[want].classList.add('is-right'); $('.mp-lab', pts[want]).textContent = p.name; $('.mp-mark', pts[want]).textContent = '✔';
       if (!ok) { pts[k].classList.add('is-wrong'); $('.mp-mark', pts[k]).textContent = '✘'; if (D.hiRight) pts[want].classList.add('is-cur'); }
+      if (INS && inBox(want) && S.box !== inBox(want)) openBox(inBox(want), false, true);
       fitLab(pts[want]);
       if (D.lockPts) ORDER.forEach(function (q) { pts[q].disabled = true; });
       $$('.mp-lb', root).forEach(function (b) {
         b.disabled = true; var bk = b.getAttribute('data-k');
         if (bk === want) b.classList.add('is-right'); else if (bk === k && !ok) b.classList.add('is-wrong');
       });
-      var head = ok ? '<span class="mp-ok">✔ Right!</span>' : '<span class="mp-no">✘ Not quite.</span> The right place is shown on the map:';
+      var head = ok ? '<span class="mp-ok">✔ Right!</span>' : '<span class="mp-no">✘ Not quite.</span> ' + mpEsc(TX.wrong || 'The right place is shown on the map:');
       fb.innerHTML = '<p class="mp-verdict">' + head + '</p>' + card(want, false);
-      var last = S.i === N - 1;
+      var last = S.i === S.n - 1;
       finish(last);
       say((ok ? 'Right! ' : 'Not quite. The right place is ') + (p.line ? (ok ? '' : p.name + ', shown on the map. ') + cardSay(want) : p.name + '. ' + p.when + ': ' + p.what + '.') +
-        (last ? ' ' + (TX.score || 'Your score') + ': ' + S.score + ' out of ' + N + '.' + (S.wrong.length ? ' ' + (TX.revise || 'Places to revise') + ': ' + S.wrong.map(function (w) { return P[w].name; }).join(', ') + '.' : '') : ''));
+        (last ? ' ' + (TX.score || 'Your score') + ': ' + S.score + ' out of ' + S.n + '.' + (S.wrong.length ? ' ' + (TX.revise || 'Places to revise') + ': ' + S.wrong.map(function (w) { return P[w].name; }).join(', ') + '.' : '') : ''));
       placeOut(k);
       setTimeout(function () { (last ? again : next).focus({ preventScroll: true }); }, 0);
     }
@@ -7739,7 +7808,7 @@
         var m = b.getAttribute('data-m'); if (m === S.mode) return;
         setMode(m, CH);
         if (CH) say(m === 'learn' ? 'Learn mode. ' + (TX.learn || '') : 'Test mode. ' + askText(S.order[0]));
-        else say(m === 'learn' ? 'Learn mode. Tap any point.' : 'Test mode. Clue 1 of ' + N + ': ' + P[S.order[0]].clue);
+        else say(m === 'learn' ? 'Learn mode. Tap any point.' : 'Test mode. Clue 1 of ' + S.n + ': ' + P[S.order[0]].clue);
       });
     });
     on(listBtn, 'click', function () {
@@ -7760,6 +7829,22 @@
       setTimeout(function () { ins.classList.remove('is-focus'); }, reduced ? 0 : 1200);
       say('Enlarged map: three points.');
     });
+    if (INS) {
+      $$('.mp-rbox', root).forEach(function (b) { on(b, 'click', function () { openBox(b.getAttribute('data-b'), true); }); });
+      $$('.mp-tab', root).forEach(function (b) {
+        on(b, 'click', function () { var id = b.getAttribute('data-b'); if (S.box === id) { openBox(null); say('Enlarged box closed.'); } else openBox(id, true); });
+      });
+      INS.forEach(function (b) {
+        on(bxW[b.id], 'keydown', function (e) { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); tabs[b.id].focus(); } });
+      });
+    }
+    if (SETS) $$('.mp-set', root).forEach(function (b) {
+      on(b, 'click', function () {
+        var i = +b.getAttribute('data-s'); if (i === S.set) return;
+        S.set = i; S.last = ''; render(); fb.innerHTML = ''; show(out, false);
+        if (S.mode === 'test') { startTest(false); say('Test set: ' + SETS[i].label + '. Clue 1 of ' + S.n + ': ' + P[S.order[0]].clue); }
+      });
+    });
     function toTop(el) { if (el.scrollIntoView) el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' }); }
     on(next, 'click', function () {
       S.i++; askClue(true, CH);
@@ -7769,7 +7854,7 @@
     on(again, 'click', function () {
       startTest(CH);
       if (CH) { say('New order. ' + askText(S.order[0])); toTop($('.mp-cluebar', root)); return; }
-      say('New order. Clue 1 of ' + N + ': ' + P[S.order[0]].clue); clue.setAttribute('tabindex', '-1'); clue.focus({ preventScroll: true }); toTop(clue);
+      say('New order. Clue 1 of ' + S.n + ': ' + P[S.order[0]].clue); clue.setAttribute('tabindex', '-1'); clue.focus({ preventScroll: true }); toTop(clue);
     });
     /* a label that would run out of its map goes to the other side of the dot, else centred below it (kept inside) */
     function fitLab(b) {
