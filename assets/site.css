@@ -142,6 +142,38 @@
   /* chapter 3 diagram tokens (content/C10-SCI-CH03/diagrams/_src/c3lib.py) */ --dg-badge-metal: #2B3B4A; --dg-badge-nonmetal: #4A3920; --dg-e-metal: #9CC3E6; --dg-e-nonmetal: #FFB07A; --dg-rust: #C9703F; --dg-oil: #B99B3B; --dg-cacl2: #E9E5DA; --dg-mud: #9A8670; --dg-rail: #A7AEB4; --dg-mould: #5C5040; --dg-molten: #FF9A3C; --dg-zinc: #8E9AA5; --dg-chrome: #C9D2DA; --dg-paint: #5DB27A; --dg-iodine: #9C7CC4; --dg-bromine: #C4583A; --dg-gold: #E8C25A; --dg-sulphur: #E2C845; --dg-hx-strip: #26363F; --dg-rx-h: #3D3824;
 }
 
+/* ------------------------------------------------------------ Brand Kit v1.0 course tokens (CBSE "Smart notebook")
+   The --course-* contract from brand-tokens.css, set with the kit's own three selectors.
+   The brand header uses --course-accent-text for the course name. Never set a --brand-* token here.
+   Contrast (WCAG 2.x, computed; see the brand task report):
+     light  accent / accent-text #12352D on surface #FFFDF6 13.1:1, on tint #F6F1E3 11.8:1, on brand card #FFFFFF 13.4:1;
+            on-accent #FFFFFF on #12352D 13.4:1; ink #1F2328 15.5:1 / 15.8:1; ink-soft #57554D 7.3:1 / 7.5:1 (surface / raised)
+     dark   accent / accent-text #EEEADF on surface #17211E 13.7:1, on tint #1F2B27 12.2:1, on brand card #19211D 13.7:1;
+            on-accent #17211E on #EEEADF 13.7:1; ink #EEEADF 13.7:1 / 11.3:1; ink-soft #B9B5A8 8.0:1 / 6.6:1 (surface / raised)
+     course-border is decorative (hairlines only). */
+:root,
+[data-theme="light"] {
+  --course-name: "CBSE";
+  --course-accent: #12352D; --course-accent-text: #12352D; --course-on-accent: #FFFFFF;
+  --course-tint: #F6F1E3; --course-surface: #FFFDF6; --course-surface-raised: #FFFFFF;
+  --course-ink: #1F2328; --course-ink-soft: #57554D; --course-border: #E6E0CF;
+  --course-heading-font: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --course-body-font: "Lexend", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --course-radius: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --course-accent: #EEEADF; --course-accent-text: #EEEADF; --course-on-accent: #17211E;
+    --course-tint: #1F2B27; --course-surface: #17211E; --course-surface-raised: #24312C;
+    --course-ink: #EEEADF; --course-ink-soft: #B9B5A8; --course-border: #34433D;
+  }
+}
+[data-theme="dark"] {
+  --course-accent: #EEEADF; --course-accent-text: #EEEADF; --course-on-accent: #17211E;
+  --course-tint: #1F2B27; --course-surface: #17211E; --course-surface-raised: #24312C;
+  --course-ink: #EEEADF; --course-ink-soft: #B9B5A8; --course-border: #34433D;
+}
+
 /* ------------------------------------------------------------ base */
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -153,7 +185,7 @@ body {
 }
 img, svg { max-width: 100%; }
 a { color: var(--heading); text-underline-offset: 2px; }
-a:hover { color: var(--acc); }
+a:hover:not(.mrp-header a, .mrp-footer a, .mrp-skip) { color: var(--acc); }
 p { margin: 0 0 .6em; }
 p:last-child { margin-bottom: 0; }
 ul, ol { margin: 0 0 .6em; padding-left: 1.3em; }
@@ -161,8 +193,6 @@ b, strong { font-weight: 600; }
 h1, h2, h3, h4 { margin: 0; color: var(--heading); }
 :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
 button { font: inherit; color: inherit; }
-.skip-link { position: absolute; left: 8px; top: -60px; background: var(--btn-bg); color: var(--btn-ink); padding: 10px 14px; border-radius: var(--r); z-index: 50; }
-.skip-link:focus { top: 8px; }
 .small { font-size: 14px; line-height: 1.55; }
 .muted { color: var(--ink-soft); }
 .hand, .kicker-hand { font-family: "Kalam", cursive; }
@@ -187,8 +217,10 @@ code.mathfail { color: var(--wrong); }
   padding: 10px 12px 10px 8px; background: var(--raised); border-bottom: 1px solid var(--border);
   position: relative; z-index: 10;
 }
-.topbar--home { padding-left: 14px; }
+/* line the course bar up with the brand header's 1120 px column on wide screens */
+.topbar { padding-left: max(8px, calc((100% - 1120px) / 2 + 6px)); padding-right: max(12px, calc((100% - 1120px) / 2 + 16px)); }
 .topbar-actions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.topbar a:focus-visible, .topbar button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brand-focus-gap), 0 0 0 5px var(--brand-focus); }
 .icon-btn {
   width: 44px; height: 44px; border-radius: var(--r); border: 1px solid transparent; background: transparent;
   display: inline-flex; align-items: center; justify-content: center; color: var(--ink); cursor: pointer; flex-shrink: 0; text-decoration: none;
@@ -197,12 +229,12 @@ code.mathfail { color: var(--wrong); }
 .tb-title { display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1; text-align: center; line-height: 1.35; }
 .tb-kicker { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tb-main { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--heading); min-height: 44px; }
-.logo-mark { color: var(--heading); flex-shrink: 0; }
-.logo-scribble { stroke: var(--acc); }
+.logo-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; align-self: center; margin-bottom: 4px;
+  background: var(--paper); padding: 12px; border-radius: var(--r); }   /* plain pad: the logo never sits on ruled lines */
+.logo-hero-mark { display: block; width: 96px; height: auto; }
 .logo-word { font-family: "Kalam", cursive; font-weight: 700; font-size: 22px; color: var(--heading); line-height: 1; }
-.logo-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; align-self: center; margin-bottom: 4px; }
-.logo-hero .logo-word { font-size: 40px; }
+.logo-hero .logo-word { font-size: clamp(32px, 10vw, 40px); white-space: nowrap; }
+.hero > .logo-hero { width: auto; max-width: 100%; }
 .show-dark { display: none; }
 .is-dark .show-dark { display: inline-flex; }
 .is-dark .show-light { display: none; }
@@ -216,13 +248,13 @@ code.mathfail { color: var(--wrong); }
 .readbar { position: sticky; top: 0; height: 4px; background: var(--border); z-index: 9; }
 .readbar-fill { display: block; height: 4px; background: var(--acc); transform-origin: 0 50%; transform: scaleX(0); }
 
-.site-foot {
-  display: flex; flex-direction: column; gap: 14px; padding: 22px 20px 28px; background: var(--foot-bg); color: var(--foot-ink); font-size: 14px;
+/* Brand footer course slot (components/footer.html): this site's own links. The brand ring comes from .mrp-footer a:focus-visible. */
+.cbse-foot__links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.cbse-foot__links a {
+  display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-weight: 500;
+  color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--brand-border-strong);
 }
-.foot-langs, .foot-links { display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; }
-.foot-lang { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--foot-line); color: var(--foot-soft); }
-.foot-lang.is-on { background: var(--foot-ink); color: #12352D; border-color: var(--foot-ink); font-weight: 600; }
-.foot-soon, .foot-note { color: var(--foot-soft); font-size: 13px; }
+.cbse-foot__links a:hover { text-decoration-color: currentColor; }
 
 /* ------------------------------------------------------------ layout */
 .main { display: block; }
@@ -2182,7 +2214,6 @@ html[data-subject="maths"] { --acc: var(--acc-maths); --tint: var(--tint-maths);
 .info-title { margin: 8px 0 4px; color: var(--heading); }
 .info-sec ul, .info-sec ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .info-sec p { margin: 0; }
-.foot-links a { color: var(--foot-ink); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 
 /* ------------------------------------------------------------ Social Science accent */
 :root { --tint-social: #FBEBD6; }
@@ -2190,4 +2221,3 @@ html[data-subject="social"] { --acc: var(--acc-social); --tint: var(--tint-socia
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tint-social: rgba(242, 178, 92, .14); } }
 :root[data-theme="dark"] { --tint-social: rgba(242, 178, 92, .14); }
 .ch-row .ch-soon { white-space: normal; text-align: right; max-width: 42%; }
-.foot-note a { color: var(--foot-ink); text-decoration: underline; text-underline-offset: 3px; }

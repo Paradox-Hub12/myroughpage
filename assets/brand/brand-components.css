@@ -1,0 +1,171 @@
+/* =====================================================================
+   My Rough Page — brand-components.css  (Brand Kit v1.0, Nov 2026)
+   Shared components every My Rough Page site uses, unchanged:
+   global header, footer, course card, status badges, button, focus,
+   skip link, theme-swapped logo images.
+   Needs brand-tokens.css loaded first. Uses only --brand-* tokens,
+   plus --course-accent-text for the course name in the header and
+   --card-* on course cards. Do not restyle these in a course theme.
+   ===================================================================== */
+
+/* ---------- Base helpers ---------- */
+.mrp-only-dark { display: none !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mrp-only-dark { display: revert !important; }
+  :root:not([data-theme="light"]) .mrp-only-light { display: none !important; }
+}
+[data-theme="dark"] .mrp-only-dark { display: revert !important; }
+[data-theme="dark"] .mrp-only-light { display: none !important; }
+:root [data-theme="light"] .mrp-only-light { display: revert !important; }
+:root [data-theme="light"] .mrp-only-dark { display: none !important; }
+
+.mrp-focus:focus-visible,
+.mrp-header a:focus-visible, .mrp-header button:focus-visible,
+.mrp-footer a:focus-visible, .mrp-card a:focus-visible, .mrp-btn:focus-visible,
+.mrp-skip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--brand-focus-gap), 0 0 0 5px var(--brand-focus);
+  border-radius: var(--brand-radius-s);
+}
+
+.mrp-skip {
+  position: absolute; left: 12px; top: -60px; z-index: 100;
+  padding: 10px 16px; border-radius: var(--brand-radius-s);
+  background: var(--brand-primary); color: var(--brand-on-primary);
+  font: 600 15px/1.2 var(--brand-font-ui); text-decoration: none;
+}
+.mrp-skip:focus { top: 12px; }
+
+/* ---------- Global header ----------
+   [book mark] My Rough Page | <Course name>          [course slot]
+   The brand half always links to https://myroughpage.com/          */
+.mrp-header {
+  background: var(--brand-card);
+  border-bottom: 1px solid var(--brand-border);
+  font-family: var(--brand-font-ui);
+}
+.mrp-header__inner {
+  max-width: 1120px; margin: 0 auto; min-height: var(--brand-header-h);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding-left: max(var(--brand-gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--brand-gutter), env(safe-area-inset-right, 0px));
+}
+.mrp-lockup { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mrp-lockup__brand {
+  display: flex; align-items: center; gap: 8px; min-height: var(--brand-tap);
+  color: var(--brand-green); text-decoration: none;
+}
+.mrp-lockup__mark { width: 40px; height: auto; display: block; }
+.mrp-lockup__name {
+  font: 700 21px/1 var(--brand-font-signature); color: var(--brand-green);
+  white-space: nowrap; padding-top: 3px;
+}
+.mrp-lockup__rule { width: 1.5px; height: 26px; background: var(--brand-border-strong); flex: none; }
+.mrp-lockup__course {
+  display: flex; align-items: center; min-height: var(--brand-tap);
+  font: 600 17px/1.1 var(--brand-font-ui); color: var(--course-accent-text);
+  text-decoration: none; letter-spacing: .01em;
+}
+.mrp-header__slot { display: flex; align-items: center; gap: 4px; }
+.mrp-header__slot a, .mrp-header__slot button {
+  min-height: var(--brand-tap); display: inline-flex; align-items: center;
+  padding: 0 12px; border-radius: var(--brand-radius-s);
+  font: 500 15px/1 var(--brand-font-ui); color: var(--brand-ink); text-decoration: none;
+  background: none; border: 0; cursor: pointer;
+}
+.mrp-header__slot a:hover, .mrp-header__slot button:hover { background: var(--brand-surface-sunk); }
+@media (max-width: 380px) {
+  .mrp-lockup__mark { width: 32px; }
+  .mrp-lockup__name { font-size: 19px; }
+  .mrp-lockup__course { font-size: 15px; }
+}
+
+/* ---------- Status badges ---------- */
+.mrp-badge {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 28px; padding: 0 11px 0 9px; border-radius: var(--brand-radius-pill);
+  font: 600 13px/1 var(--brand-font-ui); letter-spacing: .01em; white-space: nowrap;
+}
+.mrp-badge svg { width: 15px; height: 15px; flex: none; }
+.mrp-badge--open     { background: var(--brand-badge-open-bg);     color: var(--brand-badge-open-ink); }
+.mrp-badge--building { background: var(--brand-badge-building-bg); color: var(--brand-badge-building-ink); }
+.mrp-badge--soon     { background: transparent; color: var(--brand-badge-soon-ink);
+                       box-shadow: inset 0 0 0 1.5px var(--brand-border-strong);
+                       background-image: none; }
+
+/* ---------- Button ---------- */
+.mrp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 20px; border-radius: var(--brand-radius-m);
+  background: var(--brand-primary); color: var(--brand-on-primary);
+  font: 600 16px/1.1 var(--brand-font-ui); text-decoration: none; border: 0; cursor: pointer;
+}
+.mrp-btn:hover { filter: brightness(1.12); }
+.mrp-btn svg { width: 18px; height: 18px; flex: none; }
+
+/* ---------- Course card ----------
+   The coloured band at the top is the course's "spine": its tint, a faint
+   pattern and the course name in the course's accent. Set per card:
+     --card-accent       bar under the band, pattern   (>= 3:1 on --card-tint)
+     --card-accent-text  course name in the band       (>= 4.5:1 on --card-tint)
+     --card-tint         band background
+     --card-pattern      optional background-image for the band (decorative) */
+.mrp-card {
+  --card-accent: var(--course-accent);
+  --card-accent-text: var(--course-accent-text);
+  --card-tint: var(--course-tint);
+  --card-pattern: none;
+  display: flex; flex-direction: column; min-width: 0;
+  background: var(--brand-card); color: var(--brand-ink);
+  border: 1px solid var(--brand-border); border-radius: var(--brand-radius-l);
+  overflow: hidden; font-family: var(--brand-font-ui);
+}
+.mrp-card__hint {
+  min-height: 92px; box-sizing: border-box;
+  background-color: var(--card-tint); background-image: var(--card-pattern);
+  border-bottom: 4px solid var(--card-accent);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 14px 20px 14px;
+}
+.mrp-card__title {
+  margin: 0; font: 700 32px/1 var(--brand-font-ui); letter-spacing: -.01em;
+  color: var(--card-accent-text); text-wrap: balance;
+}
+.mrp-card__body { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 20px; flex: 1; }
+.mrp-card__where {
+  margin: 0; font: 600 12.5px/1.4 var(--brand-font-ui); color: var(--brand-ink-soft);
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.mrp-card__desc { margin: 0; font: 400 15.5px/1.6 var(--brand-font-ui); color: var(--brand-ink); }
+.mrp-card__foot { margin-top: auto; padding-top: 10px; }
+.mrp-card__note {
+  margin: 0; min-height: 48px; display: flex; align-items: center;
+  font: 500 14.5px/1.5 var(--brand-font-ui); color: var(--brand-ink-soft);
+}
+.mrp-card__foot .mrp-btn { width: 100%; box-sizing: border-box; }
+
+/* ---------- Footer ---------- */
+.mrp-footer {
+  background: var(--brand-surface-sunk); color: var(--brand-ink);
+  border-top: 1px solid var(--brand-border); font-family: var(--brand-font-ui);
+}
+.mrp-footer__inner {
+  max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
+  padding-block: 28px 36px;
+  padding-left: max(var(--brand-gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--brand-gutter), env(safe-area-inset-right, 0px));
+  font-size: 14px; line-height: 1.6;
+}
+.mrp-footer__brand { display: flex; align-items: center; gap: 8px; color: var(--brand-green); text-decoration: none; align-self: flex-start; min-height: var(--brand-tap); }
+.mrp-footer__brand img { width: 32px; height: auto; }
+.mrp-footer__brand span { font: 700 19px/1 var(--brand-font-signature); padding-top: 3px; }
+.mrp-footer__links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.mrp-footer__links a {
+  display: inline-flex; align-items: center; min-height: var(--brand-tap); padding: 0;
+  color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: var(--brand-border-strong); font-weight: 500;
+}
+.mrp-footer__links a:hover { text-decoration-color: currentColor; }
+.mrp-footer p { margin: 0; color: var(--brand-ink-soft); max-width: 68ch; }
+.mrp-footer__contact a { color: var(--brand-ink); font-weight: 600; }
+.mrp-footer__legal { font-size: 13px; }

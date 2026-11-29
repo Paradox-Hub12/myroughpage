@@ -1,0 +1,144 @@
+/* =====================================================================
+   My Rough Page — brand-tokens.css  (Brand Kit v1.0, Nov 2026)
+
+   Two layers:
+   1. BRAND tokens  (--brand-*)   FIXED. Identical on every My Rough Page
+      site. Never change, rename or override them in a course theme.
+   2. COURSE tokens (--course-*)  SET BY EACH COURSE DESIGNER, in the
+      course's own CSS, for light AND dark. The defaults below are a
+      neutral fallback so a page never breaks while a theme is missing.
+
+   Theme switching works three ways (all supported):
+   - no attribute       -> follows the device (prefers-color-scheme)
+   - data-theme="dark"  -> forced dark  (on <html> or on any wrapper)
+   - data-theme="light" -> forced light (on <html> or on any wrapper)
+
+   Load order on a course site:
+     brand-tokens.css -> brand-components.css -> your course theme CSS
+   ===================================================================== */
+
+/* ---------- 1. BRAND tokens: light (default) ------------------------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --brand-surface:        #FBFBF8; /* page background on brand pages        */
+  --brand-surface-sunk:   #F1F3EE; /* footer, quiet bands                   */
+  --brand-card:           #FFFFFF; /* header, cards, panels                 */
+  --brand-border:         #DDE2DA; /* hairlines, dividers                   */
+  --brand-border-strong:  #7E8A84; /* control outlines, needs 3:1 (3.5:1)   */
+
+  /* Ink */
+  --brand-ink:            #16201C; /* main text            16.1:1 on surface */
+  --brand-ink-soft:       #4E5A54; /* secondary text        6.9:1 on surface */
+  --brand-green:          #12352D; /* "bottle ink": wordmark, brand headings 12.9:1 */
+  --brand-green-tint:     #E3EEE8; /* soft brand fill                         */
+  --brand-scribble:       #0A6C74; /* the logo's teal scribble: underlines, small marks; 5.9:1 */
+
+  /* Brand primary action (brand pages and shared components) */
+  --brand-primary:        #12352D;
+  --brand-on-primary:     #FFFFFF; /* 13.4:1 */
+
+  /* Focus ring: always drawn as a double ring (surface gap + colour) */
+  --brand-focus:          #12352D;
+  --brand-focus-gap:      #FFFFFF;
+
+  /* Feedback (never colour alone: always an icon + a word) */
+  --brand-success:        #146C3B; /* on success-bg 5.7:1 */
+  --brand-success-bg:     #E6F4EA;
+  --brand-error:          #A3290B; /* on error-bg 6.5:1   */
+  --brand-error-bg:       #FDEEE8;
+
+  /* Status badges */
+  --brand-badge-open-bg:      #C9F2B5; /* "Open now"     text 10.2:1 */
+  --brand-badge-open-ink:     #123A1C;
+  --brand-badge-building-bg:  #FCE7C8; /* "Being built"  text 7.8:1  */
+  --brand-badge-building-ink: #6B3A05;
+  --brand-badge-soon-ink:     #4E5A54; /* "Coming soon"  dashed outline, 7.2:1 */
+
+  /* Type */
+  --brand-font-ui:        "Lexend", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --brand-font-signature: "Kalam", "Comic Neue", "Segoe Print", cursive;
+
+  /* Shape and space */
+  --brand-radius-s:   8px;
+  --brand-radius-m:   12px;
+  --brand-radius-l:   16px;
+  --brand-radius-pill: 999px;
+  --brand-space-1: 4px;  --brand-space-2: 8px;  --brand-space-3: 12px;
+  --brand-space-4: 16px; --brand-space-5: 24px; --brand-space-6: 32px;
+  --brand-space-7: 48px; --brand-space-8: 64px;
+  --brand-gutter:  16px;   /* minimum side gutter on phones */
+  --brand-header-h: 64px;
+  --brand-tap: 44px;       /* minimum tap target */
+  --brand-shadow: 0 1px 2px rgba(22, 32, 28, .06), 0 4px 16px rgba(22, 32, 28, .06);
+}
+
+/* ---------- 1b. BRAND tokens: dark ----------------------------------- */
+/* Keep these three blocks identical. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --brand-surface: #111714; --brand-surface-sunk: #0C110F; --brand-card: #19211D;
+    --brand-border: #2D3832; --brand-border-strong: #5F6B65;
+    --brand-ink: #ECEFE9; --brand-ink-soft: #AEB8B1;
+    --brand-green: #ECEFE9; --brand-green-tint: #1C2B24; --brand-scribble: #5CCFD6;
+    --brand-primary: #BFE3D0; --brand-on-primary: #0F2A22;
+    --brand-focus: #FFE45C; --brand-focus-gap: #111714;
+    --brand-success: #7ADCA0; --brand-success-bg: #173325;
+    --brand-error: #FF9F84; --brand-error-bg: #3A1E16;
+    --brand-badge-open-bg: #1E3A26; --brand-badge-open-ink: #BFF0C8;
+    --brand-badge-building-bg: #3A2A12; --brand-badge-building-ink: #F5CD8F;
+    --brand-badge-soon-ink: #AEB8B1;
+    --brand-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .3);
+  }
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-surface: #111714; --brand-surface-sunk: #0C110F; --brand-card: #19211D;
+  --brand-border: #2D3832; --brand-border-strong: #5F6B65;
+  --brand-ink: #ECEFE9; --brand-ink-soft: #AEB8B1;
+  --brand-green: #ECEFE9; --brand-green-tint: #1C2B24; --brand-scribble: #5CCFD6;
+  --brand-primary: #BFE3D0; --brand-on-primary: #0F2A22;
+  --brand-focus: #FFE45C; --brand-focus-gap: #111714;
+  --brand-success: #7ADCA0; --brand-success-bg: #173325;
+  --brand-error: #FF9F84; --brand-error-bg: #3A1E16;
+  --brand-badge-open-bg: #1E3A26; --brand-badge-open-ink: #BFF0C8;
+  --brand-badge-building-bg: #3A2A12; --brand-badge-building-ink: #F5CD8F;
+  --brand-badge-soon-ink: #AEB8B1;
+  --brand-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .3);
+}
+
+/* ---------- 2. COURSE tokens: the contract ---------------------------
+   Every course theme MUST set all of these, in light and dark, using the
+   same three selectors as above. Contrast rules each value must meet
+   are in the comment beside it. Neutral fallbacks are given here.     */
+:root,
+[data-theme="light"] {
+  --course-name:          "Course";          /* informational only        */
+  --course-accent:        #12352D; /* fills, bars, borders: >= 3:1 on --course-surface */
+  --course-accent-text:   #12352D; /* accent used as TEXT: >= 4.5:1 on --course-surface AND --brand-card */
+  --course-on-accent:     #FFFFFF; /* text on an --course-accent fill: >= 4.5:1 */
+  --course-tint:          #E3EEE8; /* soft fill; --course-accent-text >= 4.5:1 on it */
+  --course-surface:       #FBFBF8; /* course page background */
+  --course-surface-raised:#FFFFFF; /* course cards and panels */
+  --course-ink:           #16201C; /* course body text: >= 4.5:1 on both surfaces (aim 7:1) */
+  --course-ink-soft:      #4E5A54; /* secondary text: >= 4.5:1 on both surfaces */
+  --course-border:        #DDE2DA;
+  --course-heading-font:  var(--brand-font-ui);
+  --course-body-font:     var(--brand-font-ui);
+  --course-radius:        12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --course-accent: #BFE3D0; --course-accent-text: #BFE3D0; --course-on-accent: #0F2A22;
+    --course-tint: #1C2B24; --course-surface: #111714; --course-surface-raised: #19211D;
+    --course-ink: #ECEFE9; --course-ink-soft: #AEB8B1; --course-border: #2D3832;
+  }
+}
+[data-theme="dark"] {
+  --course-accent: #BFE3D0; --course-accent-text: #BFE3D0; --course-on-accent: #0F2A22;
+  --course-tint: #1C2B24; --course-surface: #111714; --course-surface-raised: #19211D;
+  --course-ink: #ECEFE9; --course-ink-soft: #AEB8B1; --course-border: #2D3832;
+}

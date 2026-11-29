@@ -1,10 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Graph paper — My Rough Page</title>
+<title>Graph paper · CBSE · My Rough Page</title>
 <meta name="description" content="Free printable A4 graph paper (1 mm, 5 mm and 1 cm grid) for CBSE Class 10 Maths graph questions.">
+<link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Lexend:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/brand/brand-tokens.css">
+<link rel="stylesheet" href="assets/brand/brand-components.css">
+<style>@media print { .gp-chrome { display: none !important; } }
+.cbse-foot__links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.cbse-foot__links a {
+  display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-weight: 500;
+  color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--brand-border-strong);
+}
+.cbse-foot__links a:hover { text-decoration-color: currentColor; }</style>
 <style>
   @page { size: A4 portrait; margin: 10mm; }
   :root { --ink: #1d3557; --minor: #cfe3d9; --mid: #9cc7b4; --major: #5f9f86; --paper: #ffffff; }
@@ -29,7 +41,7 @@
 <link rel="canonical" href="https://cbse.myroughpage.com/graph-paper.html">
 <meta property="og:site_name" content="My Rough Page">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Graph paper — My Rough Page">
+<meta property="og:title" content="Graph paper · CBSE · My Rough Page">
 <meta property="og:description" content="Free printable A4 graph paper (1 mm, 5 mm and 1 cm grid) for CBSE Class 10 Maths graph questions.">
 <meta property="og:url" content="https://cbse.myroughpage.com/graph-paper.html">
 <meta property="og:image" content="https://cbse.myroughpage.com/assets/og-image.png">
@@ -42,6 +54,21 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://cbse.myroughpage.com/"}, {"@type": "ListItem", "position": 2, "name": "Graph paper", "item": "https://cbse.myroughpage.com/graph-paper.html"}]}</script>
 </head>
 <body>
+<div class="gp-chrome"><a class="mrp-skip" href="#main">Skip to content</a>
+<header class="mrp-header">
+  <div class="mrp-header__inner">
+    <div class="mrp-lockup">
+      <a class="mrp-lockup__brand" href="https://myroughpage.com/" aria-label="My Rough Page: all courses">
+        <img class="mrp-lockup__mark mrp-only-light" src="assets/brand/logo-mark-light-96.png" alt="" width="40" height="32">
+        <img class="mrp-lockup__mark mrp-only-dark" src="assets/brand/logo-mark-dark-96.png" alt="" width="40" height="32">
+        <span class="mrp-lockup__name">My Rough Page</span>
+      </a>
+      <span class="mrp-lockup__rule" aria-hidden="true"></span>
+      <a class="mrp-lockup__course" href="index.html">CBSE</a>
+    </div>
+  </div>
+</header></div>
+<main id="main">
 <div class="bar">
   <h1>Graph paper</h1>
   <label>x from <input id="x0" type="number" step="1"> to <input id="x1" type="number" step="1"></label>
@@ -121,5 +148,21 @@
   redraw();
 })();
 </script>
+</main>
+<div class="gp-chrome"><footer class="mrp-footer">
+  <div class="mrp-footer__inner">
+    <a class="mrp-footer__brand" href="https://myroughpage.com/" aria-label="My Rough Page: all courses">
+      <img class="mrp-only-light" src="assets/brand/logo-mark-light-96.png" alt="" width="32" height="26">
+      <img class="mrp-only-dark" src="assets/brand/logo-mark-dark-96.png" alt="" width="32" height="26">
+      <span>My Rough Page</span>
+    </a>
+    <nav class="cbse-foot" aria-label="CBSE course"><ul class="cbse-foot__links"><li><a href="report.html">Report a problem</a></li><li><a href="copyright.html">NCERT and CBSE credits</a></li></ul></nav>
+    <ul class="mrp-footer__links"><li><a href="https://myroughpage.com/about.html">About</a></li><li><a href="https://myroughpage.com/privacy.html">Privacy</a></li><li><a href="https://myroughpage.com/terms.html">Terms</a></li><li><a href="https://myroughpage.com/copyright.html">Copyright</a></li><li><a href="https://myroughpage.com/disclaimer.html">Disclaimer</a></li></ul>
+    <p class="mrp-footer__contact">Questions, or found a mistake? Email <a href="mailto:support@myroughpage.com">support@myroughpage.com</a></p>
+    <p>My Rough Page is independent and not linked to any exam board or test provider.</p>
+    <p class="mrp-footer__legal">Exam names such as CBSE, SAT, NAPLAN, ACT, AP, 11+, GCSE and IELTS belong to their owners and are used only to say which exam a course is for.</p>
+    <p class="mrp-footer__legal">© 2026 My Rough Page</p>
+  </div>
+</footer></div>
 </body>
 </html>
