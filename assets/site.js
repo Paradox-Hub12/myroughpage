@@ -7922,7 +7922,9 @@
      object sets the heading, the modes (one mode is shown as a plain "Sort by ..." line, not a button), the help line,
      the tray title, the lane ends, which checked cards show their textbook line ('all' / 'wrong'), the visible words
      under a right card, the score line ('{n} of {total} right', total = cards.length), the all-right and Show-answer
-     lines. Every default reproduces History Ch 1 exactly. A card without "pos" is placed by Show answer in data order. */
+     lines. Every default reproduces History Ch 1 exactly. A card without "pos" is placed by Show answer in data order.
+     History Ch 4 (WRAPUP-V19) adds one optional key: D.ui.placed, the live-region line after a drop, with {slot} and {card}
+     (e.g. 'Placed in {slot}: {card}.'); without it the line is '<card>: <slot>.' as before. */
   function initNs() {
     $$('svg[data-ns]').forEach(function (svg) {
       var art = svg.closest('.fig-art'); if (!art || art.getAttribute('data-ns-on')) return;
@@ -7946,7 +7948,7 @@
     function has(k) { return modes.some(function (m) { return m.key === k; }); }
     return {
       heading: u.heading || '', modes: modes, tray: u.tray || 'Cards', ends: u.ends !== false, why: u.why || 'all',
-      rightWords: u.rightWords || '', wrongLane: u.wrongLane || 'Wrong lane.', wrongTime: u.wrongTime || 'Wrong place in time.',
+      rightWords: u.rightWords || '', placed: u.placed || '', wrongLane: u.wrongLane || 'Wrong lane.', wrongTime: u.wrongTime || 'Wrong place in time.',
       score: u.score || '{n} of {total} right', total: n,
       allRight: u.allRight || 'All ' + (NS_NUM[n] || n) + ' right. Well done!',
       readWhy: u.readWhy || 'Read the textbook line under each ✘ card, then move it.',
@@ -8083,7 +8085,8 @@
       S.at[id] = { lane: lk, slot: s }; S.held = null;
       clearMarks();
       render('.ns-card[data-id="' + id + '"]');
-      say(CARD[id].text + ': ' + slotName(lk, s) + '.' + (o ? ' Swapped with: ' + CARD[o].text + '.' : ''));
+      say((U.placed ? U.placed.replace('{slot}', slotName(lk, s)).replace('{card}', CARD[id].text) : CARD[id].text + ': ' + slotName(lk, s) + '.') +
+        (o ? ' Swapped with: ' + CARD[o].text + '.' : ''));
     }
     function toTray(id) {
       delete S.at[id]; S.held = null; if (S.tray.indexOf(id) < 0) S.tray.push(id);

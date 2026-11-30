@@ -319,6 +319,7 @@ code.mathfail { color: var(--wrong); }
 .hero-title { font-family: "Kalam", cursive; font-weight: 700; font-size: 36px; line-height: 1.1; }
 .hero-sub { font-size: 16px; line-height: 1.7; }
 @media (min-width: 760px) { .hero { align-items: center; } .hero > * { width: 100%; } }
+@media (min-width: 760px) { .hero > .chip { width: auto; align-self: center; } }
 mark.hl { background: linear-gradient(transparent 42%, var(--hl) 42%, var(--hl) 88%, transparent 88%); color: inherit; font-weight: 600; padding: 0 1px; }
 .class-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .class-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r); font-size: 15px; }
@@ -2221,6 +2222,3 @@ html[data-subject="social"] { --acc: var(--acc-social); --tint: var(--tint-socia
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tint-social: rgba(242, 178, 92, .14); } }
 :root[data-theme="dark"] { --tint-social: rgba(242, 178, 92, .14); }
 .ch-row .ch-soon { white-space: normal; text-align: right; max-width: 42%; }
-
-/* publish: hero chip fix (Tech Support, 29 Nov 2026) */
-@media (min-width: 760px) { .hero > .chip { width: auto; align-self: center; } }
