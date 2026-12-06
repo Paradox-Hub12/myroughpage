@@ -7924,7 +7924,11 @@
      under a right card, the score line ('{n} of {total} right', total = cards.length), the all-right and Show-answer
      lines. Every default reproduces History Ch 1 exactly. A card without "pos" is placed by Show answer in data order.
      History Ch 4 (WRAPUP-V19) adds one optional key: D.ui.placed, the live-region line after a drop, with {slot} and {card}
-     (e.g. 'Placed in {slot}: {card}.'); without it the line is '<card>: <slot>.' as before. */
+     (e.g. 'Placed in {slot}: {card}.'); without it the line is '<card>: <slot>.' as before.
+     Political Science Ch 1 (WRAPUP-V16) adds two optional, opt-in pieces (every earlier sorter is unchanged without them):
+     {lane} in D.ui.placed (the lane's name alone, e.g. 'Placed in lane {lane}: {card}'), and D.ui.full: with it, a lane
+     whose slots are all taken refuses a card from outside the lane (the card goes back to the cards, nothing is swapped)
+     and the live region says D.ui.full with {lane} and {card}. Moves inside one lane still swap. */
   function initNs() {
     $$('svg[data-ns]').forEach(function (svg) {
       var art = svg.closest('.fig-art'); if (!art || art.getAttribute('data-ns-on')) return;
@@ -7948,7 +7952,7 @@
     function has(k) { return modes.some(function (m) { return m.key === k; }); }
     return {
       heading: u.heading || '', modes: modes, tray: u.tray || 'Cards', ends: u.ends !== false, why: u.why || 'all',
-      rightWords: u.rightWords || '', placed: u.placed || '', wrongLane: u.wrongLane || 'Wrong lane.', wrongTime: u.wrongTime || 'Wrong place in time.',
+      rightWords: u.rightWords || '', placed: u.placed || '', full: u.full || '', wrongLane: u.wrongLane || 'Wrong lane.', wrongTime: u.wrongTime || 'Wrong place in time.',
       score: u.score || '{n} of {total} right', total: n,
       allRight: u.allRight || 'All ' + (NS_NUM[n] || n) + ' right. Well done!',
       readWhy: u.readWhy || 'Read the textbook line under each ✘ card, then move it.',
@@ -7992,6 +7996,7 @@
     var tray = $('.ns-tray', root), out = $('.ns-out', root), live = $('.ns-live', root), back = $('.ns-back', root), help = $('.ns-help', root);
     function say(t) { live.textContent = ''; setTimeout(function () { live.textContent = t; }, 30); }
     function slotName(lk, s) { return 'lane ' + LANE[lk].name + ', slot ' + (s + 1) + ' of ' + LANE[lk].n; }
+    function laneCount(lk) { var n = 0; for (var k in S.at) if (S.at[k] && S.at[k].lane === lk) n++; return n; }
     function occupant(lk, s) { for (var k in S.at) if (S.at[k] && S.at[k].lane === lk && S.at[k].slot === s) return k; return null; }
     function reset() {
       S.at = {}; S.tray = nsShuffle(IDS.slice()); S.held = null; S.marks = null; S.shown = false;
@@ -8081,11 +8086,16 @@
     function drop(id, lk, s) {
       var from = S.at[id] || null, o = occupant(lk, s);
       if (from && from.lane === lk && from.slot === s) { S.held = null; render('.ns-card[data-id="' + id + '"]'); say('Put down in the same place.'); return; }
+      if (U.full && (!from || from.lane !== lk) && laneCount(lk) >= LANE[lk].n) {
+        S.held = null; if (from) { delete S.at[id]; clearMarks(); } if (S.tray.indexOf(id) < 0) S.tray.push(id);
+        render('.ns-tray .ns-card[data-id="' + id + '"]');
+        say(U.full.replace('{lane}', LANE[lk].name).replace('{card}', CARD[id].text)); return;
+      }
       if (o) { if (from) S.at[o] = { lane: from.lane, slot: from.slot }; else delete S.at[o]; }
       S.at[id] = { lane: lk, slot: s }; S.held = null;
       clearMarks();
       render('.ns-card[data-id="' + id + '"]');
-      say((U.placed ? U.placed.replace('{slot}', slotName(lk, s)).replace('{card}', CARD[id].text) : CARD[id].text + ': ' + slotName(lk, s) + '.') +
+      say((U.placed ? U.placed.replace('{slot}', slotName(lk, s)).replace('{lane}', LANE[lk].name).replace('{card}', CARD[id].text) : CARD[id].text + ': ' + slotName(lk, s) + '.') +
         (o ? ' Swapped with: ' + CARD[o].text + '.' : ''));
     }
     function toTray(id) {
