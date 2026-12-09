@@ -8193,9 +8193,153 @@
     reset(); render(); fit();
   }
 /*END-NS*/
+  /* ---------------------------------------------------- average-and-spread explorer (Economics Ch 1, T04-V10; initAv)
+     svg[data-av="explorer"] is the static first view and the no-JS view (content/C10-ECO-CH01/diagrams/_src/de1_av.py);
+     its data-av-model attribute carries the writer's model (work/eco01/explorer01.py EXPLORER, unchanged): ui words,
+     step 100, min 0, max 40,000, two countries of five incomes, citizens I to V. initAv() replaces it with the explorer:
+     for each country (X above Y) five bars on ONE scale from 0 to max with each income written above its bar, a dashed
+     average line named in words ("Average ₹ 7,200"), a slider with − and + buttons for every citizen (arrows ±100,
+     Page Up / Page Down ±1,000, Home / End to 0 / 40,000), and the read-outs Total, Average (total ÷ 5) and "People
+     earning less than the average: n of 5" (strictly below; integer arithmetic: v × 5 < total). Reset brings back the
+     starting incomes. One polite live region says ui.live after each change. Indian digit grouping. Moving one
+     citizen never changes the other country. Nothing is stored. Source: content/C10-ECO-CH01/diagrams/_src/av_core.js
+     (written in by av_js.py). */
+  function avFmt(n) {
+    var s = String(Math.round(n)), neg = s.charAt(0) === '-';
+    if (neg) s = s.slice(1);
+    if (s.length > 3) s = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + s.slice(-3);
+    return (neg ? '−' : '') + s;
+  }
+  function avStats(inc) {
+    var tot = 0, i, below = 0;
+    for (i = 0; i < inc.length; i++) tot += inc[i];
+    for (i = 0; i < inc.length; i++) if (inc[i] * inc.length < tot) below++;
+    return { tot: tot, avg: tot / inc.length, below: below };
+  }
+  function initAv() {
+    $$('svg[data-av="explorer"]').forEach(function (svg) {
+      var art = svg.closest('.fig-art'); if (!art || art.getAttribute('data-av-on')) return;
+      var M;
+      try { M = JSON.parse(svg.getAttribute('data-av-model')); } catch (e) { return; }
+      if (!M || !M.countries || !M.ui) return;
+      art.setAttribute('data-av-on', '1');
+      var fig = svg.closest('.fig'); if (fig) fig.classList.add('fig--av');
+      avBuild(art, M);
+    });
+  }
+  function avBuild(art, M) {
+    var uid = 'av' + Math.random().toString(36).slice(2, 7), ui = M.ui, n = M.citizens.length;
+    var S = M.countries.map(function (c) { return c.incomes.slice(); });
+    var root = document.createElement('div');
+    root.className = 'av';
+    function rs(v) { return '₹ ' + avFmt(v); }
+    var h = '<p class="av-h">' + ui.heading + '</p>';
+    M.countries.forEach(function (c, ci) {
+      var cid = uid + '-c' + ci;
+      h += '<section class="av-c" data-key="' + c.key + '" role="group" aria-labelledby="' + cid + '">' +
+        '<p class="av-name" id="' + cid + '">' + c.name + '</p>' +
+        '<p class="av-key"><span class="av-dash" aria-hidden="true"></span><span class="av-keyt"></span></p>' +
+        '<div class="av-chart" aria-hidden="true"><div class="av-plot">' +
+        '<span class="av-tick" style="bottom:0">0</span><span class="av-tick" style="bottom:50%">' + avFmt(M.max / 2) + '</span>' +
+        '<span class="av-tick" style="bottom:100%">' + avFmt(M.max) + '</span>' +
+        '<span class="av-grid" style="bottom:50%"></span><span class="av-grid" style="bottom:100%"></span>';
+      M.citizens.forEach(function (w, i) {
+        h += '<div class="av-col" style="left:' + (100 * i / n) + '%;width:' + (100 / n) + '%"><span class="av-bar"><span class="av-v mx"></span></span></div>';
+      });
+      h += '<span class="av-avg"></span></div><div class="av-xl">';
+      M.citizens.forEach(function (w) { h += '<span>Citizen<br><b>' + w + '</b></span>'; });
+      h += '</div></div><ul class="av-ctls">';
+      M.citizens.forEach(function (w, i) {
+        var rid = uid + '-r' + ci + '-' + i;
+        h += '<li class="av-ctl"><label class="av-lbl" for="' + rid + '">Citizen ' + w + '</label>' +
+          '<button type="button" class="av-btn av-dn" data-c="' + ci + '" data-i="' + i + '" aria-label="' + c.name + ', citizen ' + w + ': ₹ ' + M.step + ' less">−</button>' +
+          '<input type="range" class="av-range" id="' + rid + '" data-c="' + ci + '" data-i="' + i + '" min="' + M.min + '" max="' + M.max + '" step="' + M.step + '">' +
+          '<button type="button" class="av-btn av-up" data-c="' + ci + '" data-i="' + i + '" aria-label="' + c.name + ', citizen ' + w + ': ₹ ' + M.step + ' more">+</button>' +
+          '<span class="av-out" aria-hidden="true"></span></li>';
+      });
+      h += '</ul><dl class="av-read">' +
+        '<div><dt>' + ui.total + '</dt><dd class="av-tot"></dd></div>' +
+        '<div><dt>' + ui.average + '</dt><dd class="av-am"></dd></div>' +
+        '<div class="av-bl"><dd class="av-below"></dd></div></dl></section>';
+    });
+    h += '<div class="av-foot"><button type="button" class="av-reset">' + ui.reset + '</button></div>' +
+      '<p class="av-hint">' + ui.hint + '</p>' +
+      '<p class="av-live se-sr" aria-live="polite" aria-atomic="true"></p>';
+    root.innerHTML = h;
+    art.innerHTML = '';
+    art.appendChild(root);
+    var live = root.querySelector('.av-live');
+    function paint(ci) {
+      var sec = root.querySelectorAll('.av-c')[ci], inc = S[ci], st = avStats(inc), max = M.max;
+      sec.querySelectorAll('.av-bar').forEach(function (b, i) {
+        b.style.height = (100 * inc[i] / max) + '%';
+        b.querySelector('.av-v').textContent = avFmt(inc[i]);
+      });
+      sec.querySelectorAll('.av-range').forEach(function (r, i) {
+        r.value = String(inc[i]);
+        r.setAttribute('aria-valuetext', rs(inc[i]));
+        r.style.setProperty('--av-f', String(inc[i] / max));
+      });
+      sec.querySelectorAll('.av-out').forEach(function (o, i) { o.textContent = rs(inc[i]); });
+      sec.querySelector('.av-avg').style.bottom = (100 * st.avg / max) + '%';
+      sec.querySelector('.av-keyt').textContent = 'Average ' + rs(st.avg);
+      sec.querySelector('.av-tot').textContent = rs(st.tot);
+      sec.querySelector('.av-am').textContent = rs(st.avg);
+      sec.querySelector('.av-below').textContent = ui.below.replace('{n}', st.below).replace(/ of (\d)/, '\u00a0of\u00a0$1');
+      sec.setAttribute('data-total', st.tot);
+      sec.setAttribute('data-avg', st.avg);
+      sec.setAttribute('data-below', st.below);
+      sec.setAttribute('data-incomes', inc.join(','));
+    }
+    function say(ci, i) {
+      var st = avStats(S[ci]);
+      live.textContent = ui.live.replace('{country}', M.countries[ci].name).replace('{who}', M.citizens[i])
+        .replace('{v}', avFmt(S[ci][i])).replace('{avg}', avFmt(st.avg)).replace('{n}', st.below);
+    }
+    function set(ci, i, v) {
+      v = Math.max(M.min, Math.min(M.max, Math.round(v / M.step) * M.step));
+      if (v === S[ci][i]) { say(ci, i); return; }
+      S[ci][i] = v;
+      paint(ci);
+      say(ci, i);
+    }
+    root.addEventListener('input', function (e) {
+      var r = e.target; if (!r.classList || !r.classList.contains('av-range')) return;
+      set(+r.getAttribute('data-c'), +r.getAttribute('data-i'), +r.value);
+    });
+    root.addEventListener('keydown', function (e) {
+      var r = e.target; if (!r.classList || !r.classList.contains('av-range')) return;
+      var ci = +r.getAttribute('data-c'), i = +r.getAttribute('data-i'), d = 0;
+      if (e.key === 'PageUp') d = 10 * M.step; else if (e.key === 'PageDown') d = -10 * M.step;
+      else if (e.key === 'Home') { e.preventDefault(); set(ci, i, M.min); return; }
+      else if (e.key === 'End') { e.preventDefault(); set(ci, i, M.max); return; }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') d = M.step;
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') d = -M.step;
+      if (!d) return;
+      e.preventDefault();
+      set(ci, i, S[ci][i] + d);
+    });
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button'); if (!b || !root.contains(b)) return;
+      if (b.classList.contains('av-reset')) {
+        S = M.countries.map(function (c) { return c.incomes.slice(); });
+        S.forEach(function (x, ci) { paint(ci); });
+        live.textContent = 'Starting incomes back. ' + M.countries.map(function (c, ci) {
+          var st = avStats(S[ci]); return c.name + ': average ' + rs(st.avg) + ', ' + st.below + ' of ' + n + ' below the average.';
+        }).join(' ');
+        return;
+      }
+      var ci = +b.getAttribute('data-c'), i = +b.getAttribute('data-i');
+      if (isNaN(ci) || isNaN(i)) return;
+      set(ci, i, S[ci][i] + (b.classList.contains('av-up') ? M.step : -M.step));
+    });
+    S.forEach(function (x, ci) { paint(ci); });
+  }
+  /*END-AV*/
+
   function init() {
     initHeader(); initSteps(document); initMcq(document); initSelf(document); initPyq(); initSkip();
-    initNcert(); initPractice(); initTest(); initRecall(); initReview(); initSubject(); initEq(document); initFig(document); initXp(); initAe(); initPh(); initReveal(); initHl(); initGx(); initTl(); initAp(); initRx(); initNi(); initLdt(); initResp(); initVl(); initSx(); initCx(); initCb(); initHd(); initEy(); initTe(); initCv(); initSe(); initDr(); initSb(); initEf(); initGd(); initSs(); initMp(); initNs(); initTableCue(document);
+    initNcert(); initPractice(); initTest(); initRecall(); initReview(); initSubject(); initEq(document); initFig(document); initXp(); initAe(); initPh(); initReveal(); initHl(); initGx(); initTl(); initAp(); initRx(); initNi(); initLdt(); initResp(); initVl(); initSx(); initCx(); initCb(); initHd(); initEy(); initTe(); initCv(); initSe(); initDr(); initSb(); initEf(); initGd(); initSs(); initMp(); initNs(); initAv(); initTableCue(document);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { initEq(document); initTableCue(document); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
