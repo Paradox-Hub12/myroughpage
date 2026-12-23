@@ -546,7 +546,7 @@
         btn.setAttribute('aria-pressed', exam ? 'true' : 'false');
         show($('.fig-art--full', fig), !exam);
         show($('.fig-art--exam', fig), exam);
-        $('.fig-toggle-txt', btn).textContent = exam ? 'Show full diagram' : 'Show exam version';
+        $('.fig-toggle-txt', btn).textContent = exam ? 'Show full diagram' : btn.getAttribute('data-off') || 'Show exam version';
       });
     });
   }
@@ -8337,9 +8337,662 @@
   }
   /*END-AV*/
 
+  /*BP*/
+  /* ---------------------------------------------------- beetle-population simulator (Evolution, T01-V2; initBp)
+     svg[data-bp] is the static first view and no-JS view (content/C10-SCI-CH15/diagrams/_src/d15_sim.py, drawn by this core).
+     bpStep() is step() of the writer's model work/sci15/sim15.js: crows, then the elephant's foot, then the young; random numbers from
+     mulberry32 seeded with the run number, never Math.random. Each figure keeps its own state; nothing is stored. */
+  var BP_COL = ['red', 'green', 'blue'], BP_START = [28, 6, 6], BP_GENS = 10, BP_LINE0 = 'Choose what happens, then press Next generation.';
+  function bpRng(a) {       // mulberry32, seeded with the run number
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function bpCount(l) { return BP_COL.map(function (c, i) { return l.filter(function (x) { return x === i; }).length; }); }
+  function bpFirst(K) { var l = []; BP_START.forEach(function (n, i) { for (var k = 0; k < n * K / 40; k++) l.push(i); }); return l; }
+  // One generation: the same logic, in the same order, as step() of work/sci15/sim15.js. o: { crows, leaves, big }; stamped: the elephant's foot falls.
+  function bpStep(list, rnd, o, stamped, K) {
+    var before = bpCount(list), h = BP_COL.indexOf(o.leaves), live = list;
+    if (o.crows) live = live.filter(function (x) { return !(rnd() < (x === h ? 0.1 : 0.5)); });
+    var under = live.length, pool = under ? live : list;
+    if (stamped) live = live.filter(function () { return rnd() < (o.big ? 0.9125 : 0.125); });
+    if (!live.length) live = [pool[Math.floor(rnd() * pool.length)]];   // nobody left: one beetle, picked by chance
+    var killed = Math.max(0, under - live.length), kids = [];
+    for (var n = 0; n < K; n++) kids.push(live[Math.floor(rnd() * live.length)]);
+    kids.sort();
+    var after = bpCount(kids), foot = "The elephant's foot killed " + killed + ' of ' + under + ' beetles', t;
+    var left = before.filter(function (x) { return x; }).length;
+    if (left === 1) t = 'Only ' + BP_COL[list[0]] + ' beetles were left, so the colours could not change.' + (stamped ? ' ' + foot + '.' : '');
+    else if (stamped && !o.crows) t = foot + ', whatever their colour. Which ones lived was chance: genetic drift.';
+    else if (stamped) t = "Two things acted. Crows were hunting, and then the elephant's foot killed " + killed + ' of the ' + under + ' beetles left, whatever their colour.';
+    else if (o.crows && !before[h]) t = 'Crows could see every beetle. No colour was hidden on these leaves.';
+    else if (o.crows) t = 'Each ' + o.leaves + ' beetle was less likely to be eaten, because it is hard to see on these leaves.' + (after[h] < before[h] ? ' This time chance worked against it.' : '');
+    else t = 'No colour had an advantage. Any change came from chance: genetic drift.';
+    BP_COL.forEach(function (c, i) { if (before[i] && !after[i]) t += ' No ' + c + ' beetles are left.'; });
+    return [kids, t];
+  }
+  // ---- drawing. The places on the bush are mixed once with a fixed generator of their own, so the model's random numbers are never touched.
+  var bpMix = {};
+  function bpPlaces(n) {
+    if (bpMix[n]) return bpMix[n];
+    var p = [], r = bpRng(1015), i, j, x;
+    for (i = 0; i < n; i++) p.push(i);
+    for (i = n - 1; i > 0; i--) { j = Math.floor(r() * (i + 1)); x = p[i]; p[i] = p[j]; p[j] = x; }
+    return (bpMix[n] = p);
+  }
+  function bpV(n) { return 'var(--dg-' + n + '15)'; }
+  function bpBeetle(c) {    // a beetle from above, 22 x 22 units: red = plain back, green = stripes, blue = spots
+    var ink = 'stroke="var(--ink)"', b = '<path d="M-5.5,-3 L-10.5,-6 M5.5,-3 L10.5,-6 M-6.5,1.5 L-11,1.5 M6.5,1.5 L11,1.5 M-5.5,5.5 L-10.5,9 M5.5,5.5 L10.5,9 M-1.6,-9 L-4,-11.5 M1.6,-9 L4,-11.5" fill="none" ' + ink + ' stroke-width="1"/>' +
+      '<ellipse cx="0" cy="-7" rx="3.6" ry="3" fill="' + bpV('crow') + '" ' + ink + ' stroke-width=".9"/><ellipse cx="0" cy="1.8" rx="6.8" ry="7.6" fill="' + bpV('b' + BP_COL[c]) + '" ' + ink + ' stroke-width="1"/>';
+    b += '<path d="M0,-5.6 L0,9.2' + (c === 1 ? ' M-3.4,-4.4 L-3.4,8 M3.4,-4.4 L3.4,8' : '') + '" fill="none" ' + ink + ' stroke-width="1"/>';
+    if (c === 2) b += '<path d="M-3.3,-1 h.01 M3.3,-1 h.01 M-3.3,4.6 h.01 M3.3,4.6 h.01" fill="none" ' + ink + ' stroke-width="2.6" stroke-linecap="round"/>';
+    return b;
+  }
+  function bpShape(c, x, y, r) {   // population 400: red = circle, green = square, blue = triangle
+    return c === 0 ? 'M' + (x - r) + ',' + y + ' a' + r + ',' + r + ' 0 1 0 ' + 2 * r + ',0 a' + r + ',' + r + ' 0 1 0 ' + -2 * r + ',0 Z '
+      : c === 1 ? 'M' + (x - r + .6) + ',' + (y - r + .6) + ' h' + (2 * r - 1.2) + ' v' + (2 * r - 1.2) + ' h' + (1.2 - 2 * r) + ' Z '
+        : 'M' + x + ',' + (y - r) + ' L' + (x + r) + ',' + (y + r - .6) + ' L' + (x - r) + ',' + (y + r - .6) + ' Z ';
+  }
+  // The bush, 320 wide: 8 x 5 cells of 40, or 20 x 20 cells of 16. poor: the same leaf colour, but few, small leaves on bare twigs; small: beetles at 70 %.
+  function bpBush(list, leaves, poor, small) {
+    var big = list.length > 40, h = big ? 320 : 200, n = list.length, cols = big ? 20 : 8, cell = big ? 16 : 40, at = bpPlaces(n), o = '', k = small ? 0.7 : 1, i, x, y;
+    o = '<rect x="0" y="0" width="320" height="' + h + '" rx="10" fill="' + bpV(leaves === 'red' ? 'leafr' : 'leafg') + '"/>';
+    var d = '', tw = '', ln = leaves === 'red' ? bpV('bred') : bpV('leafln'), r = poor ? .5 : 1;
+    for (y = 20; y < h; y += 40) {
+      if (poor) tw += 'M6,' + (y + 8) + ' Q80,' + (y - 8) + ' 160,' + (y + 4) + ' T314,' + (y - 4) + ' M70,' + (y + 1) + ' l22,-15 M196,' + (y + 7) + ' l24,11 M262,' + (y + 5) + ' l16,-17 ';
+      for (x = poor ? ((y / 20) % 4 === 1 ? 80 : 160) : ((y / 20) % 4 === 1 ? 30 : 60); x < 300; x += poor ? 160 : 62) {   // scarce: between the beetles
+        d += 'M' + (x - 17 * r) + ',' + (y + 4 * r) + ' Q' + x + ',' + (y - 13 * r) + ' ' + (x + 17 * r) + ',' + (y - 4 * r) + ' Q' + x + ',' + (y + 13 * r) + ' ' + (x - 17 * r) + ',' + (y + 4 * r) + ' Z ';
+      }
+    }
+    if (poor) o += '<path class="bp-twig" d="' + tw + '" fill="none" stroke="' + bpV('wood') + '" stroke-width="3" stroke-linecap="round"/>';
+    o += '<path class="bp-leaves" d="' + d + '" fill="' + (poor ? ln : 'none') + '" stroke="' + ln + '" stroke-width="1" opacity="' + (poor ? '1' : '.55') + '"/>';
+    if (big) {
+      var s = ['', '', ''];
+      for (i = 0; i < n; i++) s[list[i]] += bpShape(list[i], (at[i] % cols) * cell + 8, Math.floor(at[i] / cols) * cell + 8, +(6 * k).toFixed(1));
+      s.forEach(function (p, c) { if (p) o += '<path class="bp-dots" data-c="' + BP_COL[c] + '" d="' + p + '" fill="' + bpV('b' + BP_COL[c]) + '" stroke="var(--ink)" stroke-width=".9"/>'; });
+    } else for (i = 0; i < n; i++) o += '<g class="bp-b" data-c="' + BP_COL[list[i]] + '" transform="translate(' + ((at[i] % cols) * cell + 20) + ' ' + (Math.floor(at[i] / cols) * cell + 21) + ') scale(' + +(1.5 * k).toFixed(3) + ' ' + +(1.38 * k).toFixed(3) + ')">' + bpBeetle(list[i]) + '</g>';
+    return { h: h, svg: o + '<rect x=".7" y=".7" width="318.6" height="' + (h - 1.4) + '" rx="10" fill="none" stroke="var(--ink)" stroke-width="1.4"/>' };
+  }
+  function bpKey(c, big) {
+    return big ? '<path d="' + bpShape(c, 10, 10, 6) + '" fill="' + bpV('b' + BP_COL[c]) + '" stroke="var(--ink)" stroke-width="1"/>' : '<g transform="translate(10 11) scale(.88)">' + bpBeetle(c) + '</g>';
+  }
+  function initBp() {
+    $$('svg[data-bp]').forEach(function (svg) {
+      var art = svg.closest('.fig-art'); if (!art || art.getAttribute('data-bp-on')) return;
+      art.setAttribute('data-bp-on', '1');
+      bpBuild(art);
+    });
+  }
+  function bpBuild(art) {
+    var S = { run: 1, crows: true, leaves: 'green', big: false, poor: false, foot: false }, K, rnd, list, gen, hist, line, small, timer = null;
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    var root = document.createElement('div');
+    root.className = 'bp'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'Beetle-population simulator');
+    function sw(key, name, opts) {
+      return '<div class="bp-sw" role="group" aria-label="' + name + '"><span class="bp-swn" aria-hidden="true">' + name + '</span><span class="bp-seg">' + opts.map(function (o) {
+        return '<button type="button" class="bp-opt" data-k="' + key + '" data-v="' + o[1] + '" aria-pressed="false">' + o[0] + '</button>'; }).join('') + '</span></div>';
+    }
+    root.innerHTML = '<div class="bp-set">' + sw('crows', 'Crows', [['on', 1], ['off', 0]]) + sw('leaves', 'Leaves', [['green', 'green'], ['red', 'red']]) +
+      sw('big', 'Population', [['40', 0], ['400', 1]]) + sw('poor', 'Leaf supply', [['plenty', 0], ['scarce', 1]]) +
+      '<div class="bp-runs" role="group" aria-label="Run"><span class="bp-swn" aria-hidden="true">Run</span><span class="bp-seg">' + [1, 2, 3, 4, 5, 6].map(function (r) {
+        return '<button type="button" class="bp-opt" data-k="run" data-v="' + r + '" aria-label="Run ' + r + '" aria-pressed="false">' + r + '</button>'; }).join('') + '</span></div></div>' +
+      '<div class="bp-view"><p class="bp-gen"></p><svg class="bp-bush" viewBox="0 0 320 200" aria-hidden="true" focusable="false"></svg>' +
+      '<p class="bp-note bp-clump" hidden>These beetles live on ten clumps of bushes. The elephant\'s foot lands on one clump in ten.</p>' +
+      '<p class="bp-note bp-weight" hidden>Average weight: lower than usual. Genes: not changed.</p><ul class="bp-counts"></ul><p class="bp-line"></p></div>' +
+      '<div class="bp-act"><button type="button" class="bp-btn bp-main" data-a="next">Next generation</button><button type="button" class="bp-btn" data-a="ten">Ten generations</button>' +
+      '<button type="button" class="bp-btn" data-a="foot" aria-pressed="false">Send an elephant</button><button type="button" class="bp-btn" data-a="again">Start again</button></div>' +
+      '<div class="bp-tab"><table><thead><tr><th scope="col">Generation</th><th scope="col">red</th><th scope="col">green</th><th scope="col">blue</th></tr></thead><tbody></tbody></table></div>' +
+      '<p class="bp-live se-sr" aria-live="polite" aria-atomic="true"></p>';
+    art.innerHTML = '';
+    art.appendChild(root);
+    function q(s) { return root.querySelector(s); }
+    var live = q('.bp-live');
+    function say() {
+      var c = bpCount(list);
+      live.textContent = 'Generation ' + gen + ': ' + c[0] + ' red, ' + c[1] + ' green, ' + c[2] + ' blue. ' + line;
+    }
+    function off(b, x) { if (x) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
+    function paint() {
+      var b = bpBush(list, S.leaves, S.poor, small), c = bpCount(list), v = q('.bp-bush'), end = gen >= BP_GENS;
+      v.setAttribute('viewBox', '0 0 320 ' + b.h);
+      v.innerHTML = b.svg;
+      q('.bp-gen').textContent = 'Generation ' + gen;
+      q('.bp-counts').innerHTML = BP_COL.map(function (n, i) { return '<li><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + bpKey(i, S.big) + '</svg><span>' + n + '</span> <b>' + c[i] + '</b></li>'; }).join('');
+      q('.bp-line').textContent = line;
+      q('.bp-clump').hidden = !S.big;
+      q('.bp-weight').hidden = !small;
+      root.querySelectorAll('.bp-opt').forEach(function (o) {
+        var k = o.getAttribute('data-k'), x = o.getAttribute('data-v'), s = S[k];
+        o.setAttribute('aria-pressed', String((typeof s === 'boolean' ? String(+s) : String(s)) === x));
+      });
+      var f = q('[data-a="foot"]');
+      f.textContent = S.foot ? 'The elephant is coming' : 'Send an elephant';
+      f.setAttribute('aria-pressed', String(S.foot));
+      ['next', 'ten', 'foot'].forEach(function (a) { off(q('[data-a="' + a + '"]'), end); });
+      q('tbody').innerHTML = hist.map(function (r, g) { return '<tr' + (g === gen ? ' class="is-now"' : '') + '><th scope="row">' + g + '</th><td>' + r.join('</td><td>') + '</td></tr>'; }).join('');
+    }
+    function start() {
+      K = S.big ? 400 : 40; rnd = bpRng(S.run); list = bpFirst(K); gen = 0; hist = [bpCount(list)]; line = BP_LINE0; small = false; S.foot = false;
+    }
+    function step() {
+      if (gen >= BP_GENS) return;
+      var r = bpStep(list, rnd, S, S.foot, K);
+      list = r[0]; line = r[1]; S.foot = false; small = S.poor; gen++; hist.push(bpCount(list));
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function ten() {
+      if (still && still.matches) { while (gen < BP_GENS) step(); paint(); say(); return; }
+      step(); paint();
+      if (gen >= BP_GENS) { say(); return; }
+      timer = setInterval(function () { step(); paint(); if (gen >= BP_GENS) { stop(); say(); } }, 450);
+    }
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button'); if (!b || b.getAttribute('aria-disabled') === 'true') return;
+      var a = b.getAttribute('data-a'), k = b.getAttribute('data-k');
+      if (a === 'ten' && timer) return;       // already playing
+      stop();                                 // any other button pauses the play where it is
+      if (a === 'next') step(); else if (a === 'ten') { ten(); return; } else if (a === 'foot') S.foot = !S.foot; else if (a === 'again') start();
+      else if (k) {
+        var v = b.getAttribute('data-v'), was = S[k];
+        S[k] = k === 'run' ? +v : k === 'leaves' ? v : v === '1';
+        if (k === 'run' || k === 'big' && was !== S.big) { start(); a = 'again'; }
+      }
+      paint();
+      if (a === 'next' || a === 'again') say();
+    });
+    start(); paint();
+  }
+  /*END-BP*/
+
+  /*PE*/
+  /* ---------------------------------------------------- first 20 elements explorer (Periodic Classification, T05-V8; initPe)
+     svg[data-pe] is the static first view and no-JS view (content/C10-SCI-CH14/diagrams/_src/d14_explorer.py). PE_DATA is written by pe_js.py from
+     work/sci14/elements14.py: do not edit it here. Used on Topics 5 and 6 and the wrap-up; Topic 6 opens with the metal trend. Each figure keeps
+     its own state; nothing is stored. "Try it first": the table is covered, inert and hidden from screen readers until the answer is right or shown;
+     data-try-pick="Mg" on .pe fixes the pick for tests. */
+  var PE_DATA = [
+    {"z": 1, "sym": "H", "name": "Hydrogen", "arr": "1", "period": 1, "group": 1, "valence": 1, "valency": 1, "type": "non-metal", "radius": 37, "oxide": "H2O", "oxideNature": "neutral"},
+    {"z": 2, "sym": "He", "name": "Helium", "arr": "2", "period": 1, "group": 18, "valence": 2, "valency": 0, "type": "non-metal", "radius": null, "oxide": null, "oxideNature": null},
+    {"z": 3, "sym": "Li", "name": "Lithium", "arr": "2, 1", "period": 2, "group": 1, "valence": 1, "valency": 1, "type": "metal", "radius": 152, "oxide": "Li2O", "oxideNature": "basic"},
+    {"z": 4, "sym": "Be", "name": "Beryllium", "arr": "2, 2", "period": 2, "group": 2, "valence": 2, "valency": 2, "type": "metal", "radius": 111, "oxide": "BeO", "oxideNature": "amphoteric"},
+    {"z": 5, "sym": "B", "name": "Boron", "arr": "2, 3", "period": 2, "group": 13, "valence": 3, "valency": 3, "type": "metalloid", "radius": 88, "oxide": "B2O3", "oxideNature": "weakly acidic"},
+    {"z": 6, "sym": "C", "name": "Carbon", "arr": "2, 4", "period": 2, "group": 14, "valence": 4, "valency": 4, "type": "non-metal", "radius": 77, "oxide": "CO2", "oxideNature": "acidic"},
+    {"z": 7, "sym": "N", "name": "Nitrogen", "arr": "2, 5", "period": 2, "group": 15, "valence": 5, "valency": 3, "type": "non-metal", "radius": 74, "oxide": "N2O5", "oxideNature": "acidic"},
+    {"z": 8, "sym": "O", "name": "Oxygen", "arr": "2, 6", "period": 2, "group": 16, "valence": 6, "valency": 2, "type": "non-metal", "radius": 66, "oxide": null, "oxideNature": null},
+    {"z": 9, "sym": "F", "name": "Fluorine", "arr": "2, 7", "period": 2, "group": 17, "valence": 7, "valency": 1, "type": "non-metal", "radius": 64, "oxide": null, "oxideNature": null},
+    {"z": 10, "sym": "Ne", "name": "Neon", "arr": "2, 8", "period": 2, "group": 18, "valence": 8, "valency": 0, "type": "non-metal", "radius": null, "oxide": null, "oxideNature": null},
+    {"z": 11, "sym": "Na", "name": "Sodium", "arr": "2, 8, 1", "period": 3, "group": 1, "valence": 1, "valency": 1, "type": "metal", "radius": 186, "oxide": "Na2O", "oxideNature": "basic"},
+    {"z": 12, "sym": "Mg", "name": "Magnesium", "arr": "2, 8, 2", "period": 3, "group": 2, "valence": 2, "valency": 2, "type": "metal", "radius": 160, "oxide": "MgO", "oxideNature": "basic"},
+    {"z": 13, "sym": "Al", "name": "Aluminium", "arr": "2, 8, 3", "period": 3, "group": 13, "valence": 3, "valency": 3, "type": "metal", "radius": 143, "oxide": "Al2O3", "oxideNature": "amphoteric"},
+    {"z": 14, "sym": "Si", "name": "Silicon", "arr": "2, 8, 4", "period": 3, "group": 14, "valence": 4, "valency": 4, "type": "metalloid", "radius": 117, "oxide": "SiO2", "oxideNature": "weakly acidic"},
+    {"z": 15, "sym": "P", "name": "Phosphorus", "arr": "2, 8, 5", "period": 3, "group": 15, "valence": 5, "valency": 3, "type": "non-metal", "radius": 110, "oxide": "P2O5", "oxideNature": "acidic"},
+    {"z": 16, "sym": "S", "name": "Sulphur", "arr": "2, 8, 6", "period": 3, "group": 16, "valence": 6, "valency": 2, "type": "non-metal", "radius": 104, "oxide": "SO3", "oxideNature": "acidic"},
+    {"z": 17, "sym": "Cl", "name": "Chlorine", "arr": "2, 8, 7", "period": 3, "group": 17, "valence": 7, "valency": 1, "type": "non-metal", "radius": 99, "oxide": "Cl2O7", "oxideNature": "acidic"},
+    {"z": 18, "sym": "Ar", "name": "Argon", "arr": "2, 8, 8", "period": 3, "group": 18, "valence": 8, "valency": 0, "type": "non-metal", "radius": null, "oxide": null, "oxideNature": null},
+    {"z": 19, "sym": "K", "name": "Potassium", "arr": "2, 8, 8, 1", "period": 4, "group": 1, "valence": 1, "valency": 1, "type": "metal", "radius": 231, "oxide": "K2O", "oxideNature": "basic"},
+    {"z": 20, "sym": "Ca", "name": "Calcium", "arr": "2, 8, 8, 2", "period": 4, "group": 2, "valence": 2, "valency": 2, "type": "metal", "radius": 197, "oxide": "CaO", "oxideNature": "basic"}
+  ];
+  var PE_GROUPS = [1, 2, 13, 14, 15, 16, 17, 18], PE_KINDS = ['metal', 'metalloid', 'non-metal'], PE_ONEW = 0.09, PE_N = 0;
+  var PE_TRENDS = [['none', 'None'], ['valence', 'Valence electrons'], ['valency', 'Valency'], ['radius', 'Atomic radius'], ['type', 'Metal, metalloid, <b class="pe-nw">non-metal</b>'], ['oxide', 'Oxide']];
+  var PE_TEXT = {
+    none: '',
+    valence: '<p>Across: one more each time. Down a group: the same. Helium has 2, a full shell.</p>',
+    valency: '<p>Across: 1 to 4, then down to 0. Down a group: the same.</p>',
+    radius: '<p>Smaller across a period: more protons, same shells. Bigger down a group: a new shell.</p><p class="pe-small">Compare atoms of one group or one period only. Noble gases are left out. Radii of metals and non-metals are measured in different ways. The trend is what matters.</p>',
+    type: '<p>Metals left, non-metals right. Hydrogen is a non-metal.</p><p class="pe-small">Non-metals tend to gain electrons, in general more easily across a period. Nitrogen, oxygen and fluorine are exceptions when a single atom gains an electron.</p>',
+    oxide: '<p>Across: from basic to acidic.</p>'
+  };
+  var PE_OX = { basic: 'B', amphoteric: 'B/A', acidic: 'A', 'weakly acidic': '(A)', neutral: 'N' }, PE_LET = { metal: 'M', metalloid: '\u00BD', 'non-metal': 'N' };
+  function peEl(z) { return PE_DATA[z - 1]; }
+  function peShells(e) { return e.arr.split(', ').map(Number); }
+  function peNw(t) { return t.replace(/\bnon-metals?\b/g, '<b class="pe-nw">$&</b>'); }
+  function peNum(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function peFormula(f) { return f.replace(/\d+/g, '<sub>$&</sub>'); }
+  // What one cell shows for a trend: the text in the cell and the words for its accessible name.
+  function peCell(e, t) {
+    if (t === 'valence') return [e.valence, peNum(e.valence, 'valence electron')];
+    if (t === 'valency') return [e.valency, 'valency ' + e.valency];
+    if (t === 'radius') return e.radius ? [e.radius, e.radius + ' pm'] : ['\u2013', 'left out'];
+    if (t === 'type') return [PE_LET[e.type], e.type];
+    if (t === 'oxide') return e.oxide ? [PE_OX[e.oxideNature], e.oxideNature + ' oxide'] : ['', ''];
+    return ['', ''];
+  }
+  // The read-out: [label, HTML], in the order of the brief.
+  function peRead(e) {
+    var n = e.period, noble = e.group === 18;
+    return [['Atomic number', String(e.z)], ['Electron arrangement', e.arr],
+      ['Period', n + ' \u2014 ' + peNum(n, 'shell') + (n === 1 ? ' holds' : ' hold') + ' electrons'],
+      ['Group', e.sym === 'H' ? '1 (usual place) \u2014 it also resembles group 17' : e.sym === 'He' ? '18 \u2014 the only shell is full with 2'
+        : e.group + ' \u2014 ' + peNum(e.valence, 'valence electron') + (e.valence > 2 ? ', ' + e.valence + ' + 10' : '')],
+      ['Valency', String(e.valency)], ['Atomic radius', e.radius ? e.radius + ' pm' : 'not compared \u2014 it forms no bonds'],
+      ['Type', e.type], ['Oxide', e.oxide ? peFormula(e.oxide) + ', ' + e.oxideNature : noble ? 'no oxide' : e.sym === 'O' ? 'this is oxygen itself' : 'not used here']];
+  }
+  function peAtom(e) {
+    var s = peShells(e), o = '', c = 90;
+    s.forEach(function (n, k) { o += '<circle class="pe-ring" cx="' + c + '" cy="' + c + '" r="' + (31 + 17 * k) + '"/>'; });
+    o += '<circle class="pe-nuc" cx="' + c + '" cy="' + c + '" r="15"/><text class="pe-nsym" x="' + c + '" y="' + (c + 5.5) + '">' + e.sym + '</text>';
+    s.forEach(function (n, k) {
+      var r = 31 + 17 * k, out = k === s.length - 1, a0 = n === 8 ? 22.5 : 0;
+      for (var j = 0; j < n; j++) {
+        var a = (a0 + 360 * j / n) * Math.PI / 180;
+        o += '<circle class="' + (out ? 'pe-eo' : 'pe-e') + '" data-k="' + k + '" cx="' + (c + r * Math.cos(a)).toFixed(1) + '" cy="' + (c + r * Math.sin(a)).toFixed(1) + '" r="' + (out ? 5 : 3.6) + '"/>';
+      }
+      var b = (n === 3 ? -60 : n === 5 ? -108 : n === 7 ? -77.1 : n === 4 || n === 6 ? (n === 4 ? -45 : -90) : -90) * Math.PI / 180, x = c + r * Math.cos(b), y = c + r * Math.sin(b);
+      o += '<circle class="pe-gap" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="7"/><text class="pe-kl" x="' + x.toFixed(1) + '" y="' + (y + 4.3).toFixed(1) + '">' + 'KLMN'.charAt(k) + '</text>';
+    });
+    return '<svg class="pe-atom" viewBox="0 0 180 180" role="img" aria-label="Shells: ' + e.arr + ' electrons">' + o + '</svg>';
+  }
+  function initPe() {
+    $$('svg[data-pe]').forEach(function (svg) {
+      var art = svg.closest('.fig-art'); if (!art || art.getAttribute('data-pe-on')) return;
+      art.setAttribute('data-pe-on', '1');
+      var fig = art.closest('[data-block-id]');
+      peBuild(art, fig && /-T06\./.test(fig.getAttribute('data-block-id')) ? 'type' : 'none');
+    });
+  }
+  function peBuild(art, trend) {
+    var id = 'pe' + (++PE_N), S = { cur: 11, trend: trend, on: false, covered: false, last: 0, given: false };
+    var root = document.createElement('div');
+    root.className = 'pe'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'First 20 elements explorer');
+    function chips(name, legend, opts) {
+      return '<fieldset class="pe-set pe-' + name + '"><legend>' + legend + '</legend><div class="pe-chips">' + opts.map(function (o) {
+        return '<label class="pe-chip"><input type="radio" name="' + id + name + '" value="' + o[0] + '"><span><b>' + o[1] + '</b></span></label>'; }).join('') + '</div></fieldset>';
+    }
+    function one(n) { return [n, n]; }
+    var rows = '<div class="pe-row pe-heads" role="row"><span class="pe-corner" role="presentation">Group</span>' + PE_GROUPS.map(function (g, i) {
+      return '<span class="pe-gh pe-c' + i + '" role="columnheader">' + g + '</span>'; }).join('') + '</div>';
+    [1, 2, 3, 4].forEach(function (p) {
+      rows += '<div class="pe-row" role="row"><span class="pe-ph" role="rowheader">Period ' + p + '</span>' + PE_DATA.filter(function (e) { return e.period === p; }).map(function (e) {
+        var i = PE_GROUPS.indexOf(e.group);
+        return '<span class="pe-c' + i + '" role="gridcell" aria-colindex="' + (i + 2) + '"><button type="button" class="pe-cell' + (e.sym === 'H' ? ' pe-h' : '') + '" data-z="' + e.z + '" tabindex="-1"></button></span>'; }).join('') +
+        (p === 4 ? '<span class="pe-miss" role="presentation">groups 3 to 12 are not shown</span>' : '') + '</div>';
+    });
+    root.innerHTML = '<button type="button" class="pe-switch" role="switch" aria-checked="false"><span class="pe-knob" aria-hidden="true"></span><span>Try it first</span></button>' +
+      '<div class="pe-main">' + chips('trend', 'Show a trend', PE_TRENDS) +
+      '<div class="pe-tabbox"><p class="pe-lbl" id="' + id + 't">Choose an element</p><div class="pe-wrap"><div class="pe-tab" role="grid" aria-labelledby="' + id + 't" aria-colcount="9">' + rows + '</div>' +
+      '<p class="pe-cover" hidden>The table is covered while you work out the address.</p></div>' +
+      '<p class="pe-small pe-hyd">Hydrogen also resembles group 17</p><div class="pe-key"></div><div class="pe-text"></div></div></div>' +
+      '<div class="pe-side"><div class="pe-quiz" hidden><button type="button" class="pe-btn pe-main-btn" data-a="give">Give me an element</button>' +
+      '<div class="pe-ask" hidden><p class="pe-q"></p><div class="pe-qatom"></div>' + chips('period', 'Period', [1, 2, 3, 4].map(one)) + chips('group', 'Group', PE_GROUPS.map(one)) +
+      '<div class="pe-acts"><button type="button" class="pe-btn" data-a="check">Check</button><button type="button" class="pe-btn" data-a="show">Show me</button></div><div class="pe-msg"></div></div></div>' +
+      '<div class="pe-out"></div></div><p class="pe-live se-sr" aria-live="polite" aria-atomic="true"></p>';
+    art.innerHTML = '';
+    art.appendChild(root);
+    function q(s) { return root.querySelector(s); }
+    function qa(s) { return Array.prototype.slice.call(root.querySelectorAll(s)); }
+    var live = q('.pe-live'), tab = q('.pe-tab'), cells = qa('.pe-cell');
+    function say(t) { live.textContent = t; }
+    function off(b, x) { if (x) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
+    function val(n) { var i = q('.pe-' + n + ' input:checked'); return i ? +i.value : 0; }
+    function place(e) { return e.name + ', period ' + e.period + ', group ' + e.group; }
+    function paint() {
+      tab.setAttribute('data-trend', S.trend);
+      cells.forEach(function (b) {
+        var e = peEl(+b.getAttribute('data-z')), v = peCell(e, S.trend), me = e.z === S.cur && !S.covered;
+        b.innerHTML = (S.trend === 'radius' && e.radius ? '<svg class="pe-size" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle cx="22" cy="22" r="' + (e.radius * PE_ONEW).toFixed(2) + '"/></svg>' : '') +
+          '<span class="pe-z">' + e.z + '</span><span class="pe-s">' + e.sym + '</span><span class="pe-v">' + v[0] + '</span>';
+        b.setAttribute('aria-label', e.name + ', ' + e.sym + ', atomic number ' + e.z + (v[1] ? ', ' + v[1] : ''));
+        b.setAttribute('aria-pressed', String(me));
+        if (S.trend === 'type') b.setAttribute('data-kind', e.type); else b.removeAttribute('data-kind');
+        b.tabIndex = !S.covered && e.z === S.cur ? 0 : -1;
+      });
+      if (S.covered) { tab.setAttribute('inert', ''); tab.setAttribute('aria-hidden', 'true'); } else { tab.removeAttribute('inert'); tab.removeAttribute('aria-hidden'); }
+      tab.classList.toggle('is-covered', S.covered);
+      q('.pe-cover').hidden = !S.covered;
+      q('.pe-hyd').hidden = q('.pe-text').hidden = q('.pe-key').hidden = S.covered;
+      q('.pe-text').innerHTML = peNw(PE_TEXT[S.trend]);
+      q('.pe-key').innerHTML = S.trend === 'type' ? '<ul>' + PE_KINDS.map(function (k) { return '<li><span class="pe-sw" data-kind="' + k + '"><b>' + PE_LET[k] + '</b></span>' + k + '</li>'; }).join('') + '</ul>'
+        : S.trend === 'oxide' ? '<ul>' + Object.keys(PE_OX).map(function (k) { return '<li><b>' + PE_OX[k] + '</b> ' + k + '</li>'; }).join('') + '</ul>' : '';
+      qa('.pe-trend input').forEach(function (i) { i.checked = i.value === S.trend; i.disabled = S.covered; });
+      q('.pe-switch').setAttribute('aria-checked', String(S.on));
+      q('.pe-quiz').hidden = !S.on;
+      q('.pe-ask').hidden = !S.given;
+      qa('.pe-ask input').forEach(function (i) { i.disabled = !S.covered; });
+      off(q('[data-a="check"]'), !S.covered || !val('period') || !val('group'));
+      off(q('[data-a="show"]'), !S.covered);
+      var e = peEl(S.cur), out = q('.pe-out');
+      out.hidden = S.covered;
+      out.innerHTML = S.covered ? '' : '<p class="pe-name">' + e.name + ' (' + e.sym + ')</p>' + peAtom(e) + '<dl>' + peRead(e).map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>';
+    }
+    function give() {
+      var fix = root.getAttribute('data-try-pick') || art.getAttribute('data-try-pick'), z = 0;
+      if (fix) PE_DATA.forEach(function (e) { if (e.sym === fix) z = e.z; });
+      while (!z || !fix && z === S.last) z = 1 + Math.floor(Math.random() * PE_DATA.length);
+      S.last = z; S.quiz = z; S.covered = true; S.given = true;
+      qa('.pe-ask input').forEach(function (i) { i.checked = false; });
+      var e = peEl(z);
+      q('.pe-q').textContent = e.name + ', atomic number ' + e.z;
+      q('.pe-qatom').innerHTML = peAtom(e);
+      q('.pe-msg').innerHTML = '';
+      paint();
+      say(e.name + ', atomic number ' + e.z + ', shells ' + e.arr);
+    }
+    function tell(list, ok) { q('.pe-msg').innerHTML = list.map(function (t) { return '<p class="' + (ok ? 'is-ok' : 'is-no') + '">' + t + '</p>'; }).join(''); say(list.join(' ')); }
+    function lift() { S.cur = S.quiz; S.covered = false; paint(); }
+    function check() {
+      var e = peEl(S.quiz), p = val('period'), g = val('group'), t = [], gOk = g === e.group || e.sym === 'H' && g === 17;
+      if (p === e.period && gOk) {
+        lift();
+        t.push('Right: period ' + p + ', group ' + g + '.');
+        if (e.sym === 'H') t.push('Both are used; tables usually print it above group 1.');
+        tell(t, true);
+        return;
+      }
+      if (p !== e.period) t.push('Count the shells again.');
+      if (!gOk) t.push(e.sym === 'He' && g === 2 ? 'Its only shell is full, so it goes with the noble gases: group 18.' : 'Count the outermost electrons again. For 3 to 8, add 10.');
+      tell(t, false);
+    }
+    function choose(z, focus) {
+      S.cur = z; paint();
+      if (focus) q('.pe-cell[data-z="' + z + '"]').focus();
+      say(place(peEl(z)));
+    }
+    // Covering and lifting change the height above the pressed button: keep that button where it is on the screen.
+    function hold(b, f) {
+      var y = b.getBoundingClientRect().top; f();
+      var d = b.getBoundingClientRect().top - y;
+      if (Math.abs(d) > 1) window.scrollBy({ top: d, left: 0, behavior: 'instant' });
+    }
+    root.addEventListener('click', function (ev) {
+      var b = ev.target.closest && ev.target.closest('button'); if (!b || b.getAttribute('aria-disabled') === 'true') return;
+      var a = b.getAttribute('data-a');
+      if (b.classList.contains('pe-cell')) { if (!S.covered) choose(+b.getAttribute('data-z'), true); }
+      else if (b.classList.contains('pe-switch')) {
+        S.on = !S.on;
+        if (S.on) { S.cur = 11; S.given = false; S.covered = true; paint(); say('The table is covered while you work out the address.'); }
+        else { if (S.covered && S.given) S.cur = S.quiz; S.covered = S.given = false; paint(); say(place(peEl(S.cur))); }
+      } else if (a === 'give') hold(b, give);
+      else if (a === 'check') hold(b, check);
+      else if (a === 'show') hold(b, function () { lift(); tell([place(peEl(S.cur)) + '.'], true); });
+    });
+    root.addEventListener('change', function (ev) {
+      var i = ev.target;
+      if (i.name === id + 'trend') { S.trend = i.value; paint(); say(q('.pe-text p') ? q('.pe-text p').textContent : 'No trend shown.'); }
+      else if (S.covered) { q('.pe-msg').innerHTML = ''; off(q('[data-a="check"]'), !val('period') || !val('group')); }
+    });
+    // Arrow keys move between filled cells and skip empty places; Home and End go to the ends of the row.
+    tab.addEventListener('keydown', function (ev) {
+      var b = ev.target.closest && ev.target.closest('.pe-cell'); if (!b || S.covered) return;
+      var e = peEl(+b.getAttribute('data-z')), k = ev.key, l;
+      if (k === 'ArrowRight' || k === 'ArrowLeft') l = PE_DATA.filter(function (x) { return x.period === e.period && (k === 'ArrowRight' ? x.z > e.z : x.z < e.z); });
+      else if (k === 'ArrowDown' || k === 'ArrowUp') l = PE_DATA.filter(function (x) { return x.group === e.group && (k === 'ArrowDown' ? x.z > e.z : x.z < e.z); });
+      else if (k === 'Home' || k === 'End') l = PE_DATA.filter(function (x) { return x.period === e.period; });
+      else return;
+      ev.preventDefault();
+      if (!l.length) return;
+      var to = k === 'ArrowRight' || k === 'ArrowDown' || k === 'Home' ? l[0] : l[l.length - 1];
+      cells.forEach(function (c) { c.tabIndex = +c.getAttribute('data-z') === to.z ? 0 : -1; if (c.tabIndex === 0) c.focus(); });
+    });
+    paint();
+  }
+  /*END-PE*/
+
+  /*MG*/
+  /* ---------------------------------------------------- motor-and-generator turner (extra topic Motor and Generator, T02-V4; initMg)
+     svg[data-mg] is the static first view and no-JS view (content/C10-SCI-CH16/diagrams/_src/d16_mg.py, drawn by this core).
+     mgState() is state() of the writer's model work/sci16/sim16.js, renamed by mg_js.py: do not edit it here. Every arrow, sign, contact and line of text comes from
+     it. Used on Topics 2 and 7 and the wrap-up; Topic 7 opens with the AC generator. Each figure keeps its own state; nothing is stored. */
+  function mgSgn(x) { return Math.abs(x) < 1e-9 ? 0 : x > 0 ? 1 : -1; }
+  function mgR3(x) { return Math.round(x * 1000) / 1000; }
+  // velocity (x right, y up) in words
+  function mgMoves(x, y) {
+    var ud = y > 0 ? 'up' : y < 0 ? 'down' : '', lr = x > 0 ? 'right' : x < 0 ? 'left' : '';
+    return ud && lr ? ud + ' and to the ' + lr : ud || lr || 'none';
+  }
+  var MG_FIXED = 'The picture shows one moment while the coil is turning. If the coil stops, the current is zero.';
+  var MG_STOP = "The coil has stopped, so the current is zero. Press 'Keep turning' to go on.";
+  // the text lines under the picture, in order; the component prints these and nothing else (it may set B1, B2, R1, R2 with subscripts)
+  function mgText(mode, m, sc, ss, turning) {
+    var lr = sc > 0 ? 'left' : 'right', ud = ss > 0 ? 'low' : 'high', mv = function (w) { return w === 'right' || w === 'left' ? 'to the ' + w : w; };
+    var t = [ss === 0 ? 'Coil flat, AB on the ' + lr + '.' : sc === 0 ? 'Coil upright, AB at the ' + (ss > 0 ? 'bottom' : 'top') + '.' : 'Coil slanting, AB ' + ud + ' on the ' + lr + '.'];
+    t.push('Current in the coil: ' + { ABCD: 'A to B to C to D', DCBA: 'D to C to B to A', none: 'none' }[m.path] + '.');
+    var br = m.left_brush === 'gap' ? 'Both brushes are at the gaps.' : 'Left brush: ' + m.left_brush + '. Right brush: ' + m.right_brush + '.';
+    if (mode === 'motor' || mode === 'fixed') {
+      t.push(m.i ? 'Push: AB ' + m.AB + ', CD ' + m.CD + '.' : 'Push: none, because there is no current.');
+      t.push('Turning effect: ' + m.turn + (m.turn !== 'none' ? ', seen from the front.' : '.'));
+      t.push(mode === 'fixed' ? 'The battery is joined straight to A and D.' : br);
+      t.push('Battery wires: ' + (m.i ? 'current from + to \u2212, always the same way.' : 'no current for a moment.'));
+      if (mode === 'motor' && !m.i) t.push('The coil is already moving and swings past the gap.');
+      if (mode === 'fixed' && sc === 0) t.push('Upright: the pushes no longer turn the coil. It comes to rest here.');
+      if (mode === 'fixed' && sc < 0) t.push('Past the upright position the pushes turn it back.');
+      return t;
+    }
+    t.push('Size of the current: ' + (m.size === 0 ? 'none' : m.size === 1 ? 'largest' : 'smaller') + '.');
+    t.push(turning ? 'Movement: AB ' + mv(m.AB_moves) + ', CD ' + mv(m.CD_moves) + '.' : 'Movement: none. The coil stands still.');
+    t.push(mode === 'ac' ? 'Brush B1: ring R1, end A. Brush B2: ring R2, end D.' : br);
+    t.push('Outside: ' + (m.outside === 'none' ? 'no current' : m.outside === 'left to right' ? 'from the left brush to the right brush' : m.outside === 'right to left' ? 'from the right brush to the left brush' : 'from ' + m.outside) + '.');
+    if (!turning) t.push('The field through the coil does not change, so no current is induced.');
+    else if (!m.i) t.push('The arms move along the field for a moment: no current.');
+    t.push(turning ? MG_FIXED : MG_STOP);
+    return t;
+  }
+  function mgState(mode, th, opt) {
+    opt = opt || {};
+    var battery = opt.battery || 1, poles = opt.poles || 1, spin = opt.spin || -1, turning = opt.turning !== false;
+    if (!turning) spin = 0;
+    var a = th * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), sc = mgSgn(c), ss = mgSgn(s), i, size, m = {};
+    var left = sc > 0 ? 'P' : sc < 0 ? 'Q' : 'gap';
+    if (mode === 'motor' || mode === 'fixed') { i = mode === 'fixed' ? battery : battery * sc; size = i ? 1 : 0; }
+    else { i = -spin * sc * poles; size = turning ? Math.abs(c) : 0; }
+    i = i || 0;
+    var f = -i * poles;                 // force on AB: +1 up, -1 down; CD is opposite
+    var t = i * poles * sc;             // +1 anticlockwise
+    var nm = function (x) { return x > 0 ? 'up' : x < 0 ? 'down' : 'none'; };
+    m.mode = mode; m.th = ((th % 360) + 360) % 360; m.i = i; m.path = i > 0 ? 'ABCD' : i < 0 ? 'DCBA' : 'none';
+    m.AB = nm(f); m.CD = nm(-f); m.turn = t > 0 ? 'anticlockwise' : t < 0 ? 'clockwise' : 'none';
+    m.effect = t ? mgR3(Math.abs(c) * 1) : 0; m.size = mgR3(size);
+    m.side = sc > 0 ? 'left' : sc < 0 ? 'right' : 'middle';
+    m.AB_side = ss === 0 ? (sc > 0 ? 'left' : 'right') : sc === 0 ? (ss > 0 ? 'bottom' : 'top') : 'slant';
+    if (mode === 'motor' || mode === 'dc') { m.left_brush = left; m.right_brush = left === 'P' ? 'Q' : left === 'Q' ? 'P' : 'gap'; }
+    if (mode === 'ac') m.outside = i > 0 ? 'B2 to B1' : i < 0 ? 'B1 to B2' : 'none';
+    if (mode === 'dc') m.outside = !i ? 'none' : ((i > 0 ? 'Q' : 'P') === left ? 'left to right' : 'right to left');
+    if (mode === 'ac' || mode === 'dc') { m.AB_moves = mgMoves(spin * ss, -spin * sc); m.CD_moves = mgMoves(-spin * ss, spin * sc); }
+    m.text = mgText(mode, m, sc, ss, turning);
+    return m;
+  }
+  /* ---- drawing (no DOM): everything shown comes from mgState(); angles in degrees, anticlockwise from "AB on the left". S: {mode, poles, other, turning}. */
+  var MG_K = { ab: 65, r: 14, cx: 160, cy: 110 };
+  function mgOpt(S) { return S.mode === 'motor' || S.mode === 'fixed' ? { poles: S.poles, battery: S.other } : { poles: S.poles, spin: S.other, turning: S.turning }; }
+  function mgSense(S) { return S.mode === 'motor' || S.mode === 'fixed' ? (mgState(S.mode, 0, { poles: S.poles, battery: S.other }).turn === 'clockwise' ? -1 : 1) : S.other; }
+  function mgTh(S) { return 45 * S.step * mgSense(S); }
+  function mgF(x) { return String(Math.round(x * 100) / 100); }
+  function mgT(x, y, t, a, c) { return '<text class="mg-t' + (c ? ' ' + c : '') + '" x="' + mgF(x) + '" y="' + mgF(y) + '"' + (a ? ' text-anchor="' + a + '"' : '') + '>' + t.replace(/([BR])([12])/g, '$1<tspan class="mg-sub" dy="4">$2</tspan><tspan dy="-4">&#8203;</tspan>') + '</text>'; }
+  function mgL(d, c) { return '<path class="' + c + '" d="' + d + '"/>'; }
+  /* a direction in words (from the model) as a unit vector, y up */
+  function mgVec(w) {
+    var x = /right/.test(w) ? 1 : /left/.test(w) ? -1 : 0, y = /up/.test(w) ? 1 : /down/.test(w) ? -1 : 0, n = Math.sqrt(x * x + y * y) || 1;
+    return [x / n, y / n];
+  }
+  /* straight arrow from (x, y) along (dx, dy), y down */
+  function mgArrow(x, y, dx, dy, len, c, s, data) {
+    var ex = x + dx * len, ey = y + dy * len, bx = ex - dx * s, by = ey - dy * s, w = s * .52;
+    return '<g class="' + c + '" data-dx="' + mgF(dx) + '" data-dy="' + mgF(dy) + '"' + (data || '') + '><path class="mg-shaft" d="M' + mgF(x) + ',' + mgF(y) + ' L' + mgF(bx + dx) + ',' + mgF(by + dy) + '"/><path class="mg-head" d="M' +
+      mgF(ex) + ',' + mgF(ey) + ' L' + mgF(bx - dy * w) + ',' + mgF(by + dx * w) + ' L' + mgF(bx + dy * w) + ',' + mgF(by - dx * w) + ' Z"/></g>';
+  }
+  function mgHead(x, y, dx, dy, c, data) { var s = 11; return mgArrow(x - dx * s / 2, y - dy * s / 2, dx, dy, s, c, s, data); }
+  /* curved arrow round (x, y) from angle a0 to a1 (degrees, anticlockwise from the right) */
+  function mgCurve(x, y, r, a0, a1) {
+    var g = a1 > a0 ? 1 : -1, s = 9, q = function (a) { a = a * Math.PI / 180; return [x + r * Math.cos(a), y - r * Math.sin(a)]; };
+    var p = q(a0), e = q(a1), b = q(a1 - g * s * .8 / r * 180 / Math.PI), a = (a1 - g * s * .5 / r * 180 / Math.PI) * Math.PI / 180, dx = -g * Math.sin(a), dy = -g * Math.cos(a);
+    return '<g class="mg-turn" data-turn="' + (g > 0 ? 'anticlockwise' : 'clockwise') + '"><path class="mg-shaft" d="M' + mgF(p[0]) + ',' + mgF(p[1]) + ' A' + r + ',' + r + ' 0 0 ' + (g > 0 ? 0 : 1) + ' ' + mgF(b[0]) + ',' + mgF(b[1]) + '"/><path class="mg-head" d="M' +
+      mgF(e[0]) + ',' + mgF(e[1]) + ' L' + mgF(e[0] - dx * s - dy * s * .52) + ',' + mgF(e[1] - dy * s + dx * s * .52) + ' L' + mgF(e[0] - dx * s + dy * s * .52) + ',' + mgF(e[1] - dy * s - dx * s * .52) + ' Z"/></g>';
+  }
+  /* where the name of an arm stands, from its circle: outside, level with it; at the top and the bottom on the side away from the movement */
+  function mgLab(S, th, arm) {
+    var a = th * Math.PI / 180, x = -mgSgn(Math.cos(a)) * arm, y = -mgSgn(Math.sin(a)) * arm;
+    if (x) return [x * 28, 0];
+    return [S.mode === 'motor' || S.mode === 'fixed' ? 28 : -S.other * -y * 28, 0];
+  }
+  /* view 1. th = drawn angle; m = the model's state, or null while the coil glides (then no signs and no arrows); from, k: glide from that angle, 0 to 1 */
+  function mgCoil(S, th, m, from, k) {
+    var K = MG_K, L = S.poles > 0, o = '', a = th * Math.PI / 180, w = 40;
+    [[4, L ? 'N' : 'S'], [276, L ? 'S' : 'N']].forEach(function (p) {
+      o += '<rect class="mg-' + p[1] + '" x="' + p[0] + '" y="14" width="' + w + '" height="192" rx="3" data-pole="' + p[1] + '"/>' + mgT(p[0] + w / 2, 117, p[1], 'middle', 'mg-pole');
+    });
+    [30, 74, 190].forEach(function (y) { o += L ? mgArrow(49, y, 1, 0, 222, 'mg-field', 8) : mgArrow(271, y, -1, 0, 222, 'mg-field', 8); });
+    var P = { AB: [K.cx - K.ab * Math.cos(a), K.cy + K.ab * Math.sin(a)], CD: [K.cx + K.ab * Math.cos(a), K.cy - K.ab * Math.sin(a)] };
+    o += mgL('M' + mgF(P.AB[0]) + ',' + mgF(P.AB[1]) + ' L' + mgF(P.CD[0]) + ',' + mgF(P.CD[1]), 'mg-coil') + '<circle class="mg-axle" cx="160" cy="110" r="4"/>';
+    var gen = S.mode === 'ac' || S.mode === 'dc';
+    if (m) {
+      var g = gen ? (S.turning ? S.other : 0) : m.turn === 'anticlockwise' ? 1 : m.turn === 'clockwise' ? -1 : 0, f = ((th % 180) + 180) % 180;     /* angle of the coil's line; the curved arrow stands beside it, never on it */
+      if (g) o += g > 0 ? mgCurve(160, 110, 28, f + 25, f + 155) : mgCurve(160, 110, 28, f + 155, f + 25);
+    }
+    [['AB', 1], ['CD', -1]].forEach(function (q) {
+      var p = P[q[0]], x = p[0], y = p[1], i = m ? m.i * q[1] : 0, l = mgLab(S, m ? th : from + (S.dir || 1) * 45, q[1]);
+      if (!m) { var l0 = mgLab(S, from, q[1]); l = [l0[0] + (l[0] - l0[0]) * k, 0]; }
+      if (m) {
+        var v = mgVec(gen ? m[q[0] + '_moves'] : m[q[0]]);
+        if (v[0] || v[1]) o += mgArrow(x + v[0] * (K.r + 2), y - v[1] * (K.r + 2), v[0], -v[1], 26, gen ? 'mg-move' : 'mg-push', 11, ' data-arm="' + q[0] + '"');
+      }
+      o += '<circle class="mg-arm" cx="' + mgF(x) + '" cy="' + mgF(y) + '" r="' + K.r + '" data-arm="' + q[0] + '"/>';
+      if (i) {
+        var z = m.size === 1 ? 8.6 : 5.4, c = 'mg-sign' + (m.size === 1 ? '' : ' is-small');
+        o += '<g class="' + c + '" data-arm="' + q[0] + '" data-sym="' + (i > 0 ? 'in' : 'out') + '" data-size="' + z + '">' + (i > 0 ? '<path d="M' + mgF(x - z) + ',' + mgF(y - z) + ' l' + 2 * z + ',' + 2 * z + ' m0,' + -2 * z + ' l' + -2 * z + ',' + 2 * z + '"/>' :
+          '<circle class="mg-dot" cx="' + mgF(x) + '" cy="' + mgF(y) + '" r="' + z / 2 + '"/>') + '</g>';
+      }
+      o += mgT(x + l[0], y + 5, q[0], 'middle', 'mg-b');
+    });
+    return o;
+  }
+  /* view 2: the contacts and the outside circuit. mgMid: the model between two steps, while the coil glides; no current while the brushes stand at the gaps */
+  var MG_GAP = 24;
+  function mgMid(S, th) {
+    var m = mgState(S.mode, th, mgOpt(S));
+    if ((S.mode === 'motor' || S.mode === 'dc') && Math.abs(Math.cos(th * Math.PI / 180)) < Math.sin(MG_GAP * Math.PI / 360)) { m.i = 0; m.size = 0; m.outside = 'none'; }
+    return m;
+  }
+  function mgRing(x, y, th) {
+    var R = 32, r = 21, o = '', q = function (d, a) { a = a * Math.PI / 180; return mgF(x + d * Math.cos(a)) + ',' + mgF(y - d * Math.sin(a)); };
+    [['P', 180 + th], ['Q', th]].forEach(function (h) {
+      var a = h[1] - 90 + MG_GAP / 2, b = h[1] + 90 - MG_GAP / 2, t = h[1] * Math.PI / 180, d = '';
+      o += '<path class="mg-half mg-' + h[0] + '" data-half="' + h[0] + '" data-a="' + mgF(a) + '" data-b="' + mgF(b) + '" d="M' + q(R, a) + ' A' + R + ',' + R + ' 0 0 0 ' + q(R, b) + ' L' + q(r, b) + ' A' + r + ',' + r + ' 0 0 1 ' + q(r, a) + ' Z"/>';
+      if (h[0] === 'Q') { for (var k = 1; k < 10; k++) d += 'M' + q(r, a + (b - a) * k / 10) + ' L' + q(R, a + (b - a) * k / 10) + ' '; o += mgL(d, 'mg-hatch'); }
+      o += mgT(x + 11 * Math.cos(t), y - 11 * Math.sin(t) + 5, h[0], 'middle', 'mg-b');
+    });
+    return o;
+  }
+  function mgBrush(x, y, s, b) { return '<rect class="mg-brush" data-brush="' + b + '" x="' + (s < 0 ? x - 16 : x) + '" y="' + (y - 4) + '" width="16" height="8" rx="1"/>'; }
+  function mgContacts(S, th, m) {
+    var o = '', XL = 24, XR = 296, YB = 150, yl = 56, yr = 56, xl = 112, xr = 208, gen = S.mode === 'ac' || S.mode === 'dc', a = th * Math.PI / 180;
+    if (S.mode === 'ac') {
+      var A = [176, 38], D = [144, 84], r = 21;
+      yl = 38; yr = 84; xl = A[0] - r - 16; xr = D[0] + r + 16;
+      o += mgL('M190,18 L' + A, 'mg-ax1') + mgL('M190,18 L' + A, 'mg-ax2');
+      [[A, 1, 'R1'], [D, -1, 'R2']].forEach(function (q, k) {
+        var c = q[0], f = k ? [122, 115.6] : D;
+        o += '<circle class="mg-ring" cx="' + (c[0] + 2) + '" cy="' + (c[1] - 3) + '" r="' + r + '"/><circle class="mg-ring" data-ring="' + q[2] + '" cx="' + c[0] + '" cy="' + c[1] + '" r="' + r + '"/><circle class="mg-hole" cx="' + c[0] + '" cy="' + c[1] + '" r="13"/>' +
+          mgL('M' + c + ' L' + f, 'mg-ax1') + mgL('M' + c + ' L' + f, 'mg-ax2') +
+          '<circle class="mg-joint" data-joint="' + (k ? 'D' : 'A') + '" cx="' + mgF(c[0] - q[1] * 17 * Math.cos(a)) + '" cy="' + mgF(c[1] + q[1] * 17 * Math.sin(a)) + '" r="3.6"/>';
+      });
+      o += '<circle class="mg-axend" cx="122" cy="115.6" r="6.5"/>' + mgBrush(A[0] - r, A[1], -1, 'left') + mgBrush(D[0] + r, D[1], 1, 'right') +
+        mgT(142, 27, 'B1', 'middle', 'mg-b') + mgT(182, 106, 'B2', 'middle', 'mg-b') + mgT(206, 36, 'R1, end A') + mgT(116, 76, 'R2, end D', 'end');
+    } else if (S.mode === 'fixed') {
+      o += mgL('M112,56 L112,18 L208,18 L208,56', 'mg-coil') + '<circle class="mg-joint" cx="112" cy="56" r="4.5"/><circle class="mg-joint" cx="208" cy="56" r="4.5"/>' + mgT(112, 78, 'A', 'middle', 'mg-b') + mgT(208, 78, 'D', 'middle', 'mg-b') +
+        mgT(160, 43, 'the coil', 'middle') + mgT(160, 108, 'No ring: straight to A and D.', 'middle');
+    } else {
+      o += mgRing(160, 56, th) + mgBrush(128, 56, -1, 'left') + mgBrush(192, 56, 1, 'right') + mgT(109, 46, 'Left brush', 'end') + mgT(211, 46, 'Right brush') +
+        mgT(160, 112, 'P is joined to A, Q to D.', 'middle');
+    }
+    /* outside: a loop XL up / XR down. flow +1: up on the left, down on the right, from right to left below */
+    var bl = gen ? 88 : 138, br = gen ? 232 : 182;
+    o += mgL('M' + xl + ',' + yl + ' L' + XL + ',' + yl + ' L' + XL + ',' + YB + ' L' + bl + ',' + YB, 'mg-wire') + mgL('M' + xr + ',' + yr + ' L' + XR + ',' + yr + ' L' + XR + ',' + YB + ' L' + br + ',' + YB, 'mg-wire');
+    var flow = 0;
+    if (m) flow = gen ? { 'B2 to B1': 1, 'right to left': 1, 'B1 to B2': -1, 'left to right': -1, none: 0 }[m.outside] : m.i ? S.other : 0;
+    if (gen) {
+      var s = m ? m.size : 0;
+      o += mgL('M132,' + YB + ' L176,' + YB, 'mg-wire') + '<circle class="mg-lamp' + (flow && s === 1 ? ' is-on' : '') + '" data-lamp="' + (flow ? s : 0) + '" cx="110" cy="' + YB + '" r="19"/><circle class="mg-glow" cx="110" cy="' + YB + '" r="18" fill-opacity="' + (flow ? s : 0) + '"/>' +
+        (flow ? '<path class="mg-rays" stroke-opacity="' + s + '" d="' + [35, 62, 90, 118, 145, 215, 242, 270, 298, 325].map(function (d) { d = d * Math.PI / 180; return 'M' + mgF(110 + 22 * Math.cos(d)) + ',' + mgF(YB - 22 * Math.sin(d)) + ' L' + mgF(110 + 26 * Math.cos(d)) + ',' + mgF(YB - 26 * Math.sin(d)); }).join(' ') + '"/>' : '') +
+        mgL('M88,150 L101,150 Q101,139 107,139 Q112,139 110,148 Q108,157 113,157 Q119,157 119,150 L132,150', 'mg-filament');
+      var n = flow * 40 * s * Math.PI / 180;
+      o += '<rect class="mg-case" x="176" y="127" width="56" height="46" rx="7"/><rect class="mg-dial" x="180" y="130" width="48" height="31" rx="4"/>' + mgL('M187.6,143.5 A22,22 0 0 1 220.4,143.5 M204,136 L204,140', 'mg-scale') +
+        '<path class="mg-needle" data-needle="' + mgF(Math.sin(n)) + '" d="M204,158 L' + mgF(204 + 20 * Math.sin(n)) + ',' + mgF(158 - 20 * Math.cos(n)) + '"/><circle class="mg-axle" cx="204" cy="158" r="2.6"/>';
+    } else {
+      var p = S.other > 0;
+      o += mgL('M138,150 L149,150 M156,150 L164,150 M171,150 L182,150', 'mg-wire') + mgL(p ? 'M149,136 L149,164 M164,136 L164,164' : 'M156,136 L156,164 M171,136 L171,164', 'mg-long') + mgL(p ? 'M156,143 L156,157 M171,143 L171,157' : 'M149,143 L149,157 M164,143 L164,157', 'mg-short') +
+        '<g data-plus="' + (p ? 'left' : 'right') + '">' + mgT(136, 140, p ? '+' : '\u2212', 'middle', 'mg-pm') + mgT(184, 140, p ? '\u2212' : '+', 'middle', 'mg-pm') + '</g>';
+    }
+    if (flow) o += mgHead(XL, 104, 0, -flow, 'mg-cur', ' data-out="left"') + mgHead(XR, 116, 0, flow, 'mg-cur', ' data-out="right"') + mgHead(56, YB, -flow, 0, 'mg-cur', ' data-out="below"') + mgHead(264, YB, -flow, 0, 'mg-cur', ' data-out="below"');
+    return o;
+  }
+  function initMg() {
+    $$('svg[data-mg]').forEach(function (svg) {
+      var art = svg.closest('.fig-art'); if (!art || art.getAttribute('data-mg-on')) return;
+      art.setAttribute('data-mg-on', '1');
+      var fig = svg.closest('.fig'), bid = fig ? fig.getAttribute('data-block-id') || '' : '';
+      mgBuild(art, /-T07\./.test(bid) ? 'ac' : 'motor');
+    });
+  }
+  function mgBuild(art, mode0) {
+    var S = { mode: mode0, step: 0, poles: 1, other: 1, turning: true, dir: 1 }, timer = null, frame = 0, odd = false;
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    var root = document.createElement('div');
+    root.className = 'mg'; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'Motor-and-generator turner');
+    function btn(a, t, c) { return '<button type="button" class="mg-btn' + (c ? ' ' + c : '') + '" data-a="' + a + '">' + t + '</button>'; }
+    root.innerHTML = '<div class="mg-machines" role="group" aria-label="Machine">' + [['motor', 'Motor'], ['fixed', 'Motor without split ring'], ['ac', 'AC generator'], ['dc', 'DC generator']].map(function (x) {
+        return '<button type="button" class="mg-btn mg-mach" data-m="' + x[0] + '" aria-pressed="false">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="mg-views"><div><p class="mg-cap">The coil, seen from the front</p><svg class="mg-v1" viewBox="0 0 320 220" aria-hidden="true" focusable="false"></svg>' +
+      '<p class="mg-key"><span><i>⊗</i> away from you</span> <span><i>⊙</i> towards you</span> <span class="mg-kf"><svg viewBox="0 0 26 12" aria-hidden="true" focusable="false">' + mgArrow(1, 6, 1, 0, 24, 'mg-push', 10) + '</svg> <b class="mg-kw"></b></span></p></div>' +
+      '<div><p class="mg-cap">Contacts and outside circuit</p><svg class="mg-v2" viewBox="0 0 320 178" aria-hidden="true" focusable="false"></svg></div></div>' +
+      '<div class="mg-acts">' + btn('next', 'Next step', 'mg-main') + btn('back', 'Step back') + btn('again', 'Start again') + btn('poles', 'Swap the poles') + btn('battery', 'Swap the battery') + btn('sense', 'Turn the other way') + btn('stop', 'Stop the coil') + '</div>' +
+      '<ul class="mg-text"></ul><p class="mg-live se-sr" aria-live="polite" aria-atomic="true"></p>';
+    art.innerHTML = '';
+    art.appendChild(root);
+    function q(s) { return root.querySelector(s); }
+    var v1 = q('.mg-v1'), v2 = q('.mg-v2'), list = q('.mg-text'), live = q('.mg-live');
+    function gen() { return S.mode === 'ac' || S.mode === 'dc'; }
+    function last() { return S.mode === 'fixed' ? 3 : 7; }
+    function now() { return mgState(S.mode, mgTh(S), mgOpt(S)); }
+    function halt() { if (timer) { clearTimeout(timer); timer = null; } if (frame) { cancelAnimationFrame(frame); frame = 0; } }
+    function rest() { halt(); var m = now(), th = mgTh(S); v1.innerHTML = mgCoil(S, th, m); v2.innerHTML = mgContacts(S, th, m); root.setAttribute('data-glide', '0'); }
+    function off(a, x) { var b = q('[data-a="' + a + '"]'); if (x) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
+    function words() {
+      var m = now(), g = gen();
+      list.innerHTML = m.text.map(function (t) { return '<li>' + t.replace(/\b([BR])([12])\b/g, '$1<sub>$2</sub>') + '</li>'; }).join('');
+      root.querySelectorAll('.mg-mach').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-m') === S.mode)); });
+      q('[data-a="battery"]').hidden = g; q('[data-a="sense"]').hidden = !g; q('[data-a="stop"]').hidden = !g;
+      q('[data-a="stop"]').textContent = S.turning ? 'Stop the coil' : 'Keep turning';
+      q('.mg-kw').textContent = g ? 'movement of the arm' : 'push on the arm';
+      off('next', !S.turning || S.mode === 'fixed' && S.step === 3);
+      off('back', !S.turning || S.mode === 'fixed' && S.step === 0);
+      root.setAttribute('data-mode', S.mode); root.setAttribute('data-step', S.step);
+      return m;
+    }
+    function say(m) { odd = !odd; live.textContent = 'Step ' + (S.step + 1) + ' of ' + (last() + 1) + '. ' + m.text.join(' ') + (odd ? '' : '\u00a0'); }
+    function glide(d) {
+      var a = mgTh(S), t0 = null;
+      halt();
+      S.step = S.mode === 'fixed' ? S.step + d : (S.step + d + 8) % 8;
+      S.dir = d * mgSense(S);
+      if (still && still.matches) { rest(); return; }
+      root.setAttribute('data-glide', '1');
+      function draw(k) { var e = k * k * (3 - 2 * k), th = a + S.dir * 45 * e; v1.innerHTML = mgCoil(S, th, null, a, e); v2.innerHTML = mgContacts(S, th, mgMid(S, th)); }
+      function tick(t) { if (t0 === null) t0 = t; var k = Math.min(1, (t - t0) / 400); draw(k); frame = k < 1 ? requestAnimationFrame(tick) : 0; }
+      draw(0);
+      frame = requestAnimationFrame(tick);
+      timer = setTimeout(rest, 400);
+    }
+    function first(mode) { S.mode = mode; S.other = gen() ? -1 : 1; S.turning = true; S.step = 0; }
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button'); if (!b || b.getAttribute('aria-disabled') === 'true') return;
+      var a = b.getAttribute('data-a'), m = b.getAttribute('data-m');
+      if (m) { if (m === S.mode) return; first(m); }
+      else if (a === 'next' || a === 'back') { glide(a === 'next' ? 1 : -1); say(words()); return; }
+      else if (a === 'again') { first(S.mode); S.poles = 1; }
+      else if (a === 'poles') { S.poles = -S.poles; S.step = 0; }
+      else if (a === 'battery' || a === 'sense') { S.other = -S.other; S.step = 0; }
+      else if (a === 'stop') S.turning = !S.turning;
+      rest(); say(words());
+    });
+    first(mode0); words(); rest();
+  }
+  /*END-MG*/
+
   function init() {
     initHeader(); initSteps(document); initMcq(document); initSelf(document); initPyq(); initSkip();
-    initNcert(); initPractice(); initTest(); initRecall(); initReview(); initSubject(); initEq(document); initFig(document); initXp(); initAe(); initPh(); initReveal(); initHl(); initGx(); initTl(); initAp(); initRx(); initNi(); initLdt(); initResp(); initVl(); initSx(); initCx(); initCb(); initHd(); initEy(); initTe(); initCv(); initSe(); initDr(); initSb(); initEf(); initGd(); initSs(); initMp(); initNs(); initAv(); initTableCue(document);
+    initNcert(); initPractice(); initTest(); initRecall(); initReview(); initSubject(); initEq(document); initFig(document); initXp(); initAe(); initPh(); initReveal(); initHl(); initGx(); initTl(); initAp(); initRx(); initNi(); initLdt(); initResp(); initVl(); initSx(); initCx(); initCb(); initHd(); initEy(); initTe(); initCv(); initSe(); initDr(); initSb(); initEf(); initGd(); initSs(); initMp(); initNs(); initAv(); initBp(); initPe(); initMg(); initTableCue(document);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { initEq(document); initTableCue(document); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
