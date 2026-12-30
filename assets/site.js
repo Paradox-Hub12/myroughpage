@@ -615,12 +615,12 @@
         var zone, pos, size, nat;
         if (mirror) {
           zone = near(u, cx) ? 'at C' : u < cx ? 'beyond C' : near(u, f) ? 'at F' : u < f ? 'between C and F' : 'between P and F';
-          if (v === null) return { zone: zone, line: 'at infinity · highly enlarged · real and inverted' };
+          if (v === null) return { zone: zone, line: 'none on a screen · the reflected rays are parallel' };
           if (v > 0) pos = 'behind the mirror';
           else pos = near(v, cx) ? 'at C' : v > cx ? 'between F and C' : 'beyond C';
         } else {
           zone = near(u, -2 * f) ? 'at 2F₁' : u < -2 * f ? 'beyond 2F₁' : near(u, -f) ? 'at F₁' : u < -f ? 'between 2F₁ and F₁' : 'between F₁ and O';
-          if (v === null) return { zone: zone, line: 'at infinity · highly enlarged · real and inverted' };
+          if (v === null) return { zone: zone, line: 'none on a screen · the rays leave the lens parallel' };
           if (v < 0) pos = 'same side as the object';
           else pos = near(v, 2 * f) ? 'at 2F₂' : v < 2 * f ? 'between F₂ and 2F₂' : 'beyond 2F₂';
         }
@@ -644,6 +644,8 @@
           if (Math.abs(u - cx) < 0.6) {            /* object at C: the C-ray is vertical, use the ray through F */
             var yF = h * f / (f - u), H2 = [xs(yF), yF];
             ray(B, H2, RB); ray(H2, [x0 - 2, yF], RB);
+          } else if (Math.abs(h * cx / (u - cx)) > 5) {   /* the C-ray would pass beside the mirror: use the ray to the pole */
+            ray(B, [0, 0], RB, 0.4); ray([0, 0], clip([0, 0], nrm([u, -h])), RB, 0.45);
           } else {
             var dc = nrm(sub(C, B)); if (dc[0] < 0) dc = [-dc[0], -dc[1]];
             var H3 = hit(B, dc);
@@ -661,7 +663,15 @@
         text(X(u), Y(h) - 7, 'B');
         if (img) {
           arrowObj(img[0], img[1], ACC, !real);
-          if (img[0] > x0 && img[0] < x1 && img[1] > y0 && img[1] < y1) text(X(img[0]), img[1] < 0 ? Y(img[1]) + 17 : Y(img[1]) - 7, 'B′');
+          if (img[0] > x0 && img[0] < x1 && img[1] > y0 && img[1] < y1) {
+            /* keep B′ clear of the letters under the axis (C, F, 2F₂) */
+            var tk = (mirror ? [cx, f] : [f, 2 * f]).filter(function (t) { return Math.abs(X(t) - X(img[0])) < 22; })[0];
+            if (img[1] < 0 && tk !== undefined && Y(img[1]) - Y(0) < 27) text(X(img[0]) + (img[0] > tk + 0.1 ? 22 : -22), Y(img[1]) + 8, 'B′');
+            else {   /* at the edge of the picture the letter stands beside the arrow */
+              var ly = img[1] < 0 ? Y(img[1]) + 17 : Y(img[1]) - 7, side = ly < 16 || ly > Y(y0) - 4, dx = X(img[0]) > X(x1) - 26 ? -14 : 14;
+              text(X(img[0]) + (side ? dx : 0), side ? Y(img[1]) + (img[1] < 0 && dx < 0 ? 12 : 5) : ly, 'B′');
+            }
+          }
         }
         dyn.innerHTML = out.join('');
         var dsc = describe(u, v, m), dist = num(-u, 1).replace(/\.0$/, '');
@@ -669,7 +679,7 @@
         slider.setAttribute('aria-valuetext', 'Object ' + dist + ' cm from the ' + (mirror ? 'mirror' : 'lens') + ', ' + dsc.zone);
         r1.textContent = 'Image: ' + dsc.line;
         var off = img && (img[0] < x0 || img[0] > x1 || img[1] < y0 || img[1] > y1);
-        r2.textContent = v === null ? 'v = ∞ (rays leave parallel) · m: very large' :
+        r2.textContent = v === null ? 'The rays never meet (image “at infinity”).' :
           'v = ' + num(v, 1) + ' cm · m = ' + num(m, 2) + (off ? ' · image is off the picture' : '');
       }
       var id = 'xp-' + (svg.closest('[data-block-id]') ? svg.closest('[data-block-id]').getAttribute('data-block-id') : idx);
@@ -5176,7 +5186,9 @@
     function draw() {
       var E = EY_EYES[S.e], lensOn = S.on && E[3] !== null, c = eyCase(S.e, S.o, lensOn), img = [c.xc, 110], out = [];
       var first = lensOn ? 110 : 150, k = lensOn ? 1 - 0.06 * E[3] / 30 : 1;
-      [80, 110, 140].forEach(function (y) {
+      /* near object: after the spectacle lens the rays still spread, less (convex) or more (concave) */
+      if (lensOn && S.o === 1) k = 1 - c.V / 120 * 40 / 90;
+      (lensOn && S.o === 1 && E[3] < 0 ? [95, 110, 125] : [80, 110, 140]).forEach(function (y) {
         var a = S.o === 0 ? [20, y] : [20, 110], b = [first, y], e = b;
         out.push(ray(a, b, RA, 0.5));
         if (lensOn) { e = [150, 110 + (y - 110) * k]; out.push(ray(b, e, RA, 0.6, false)); }
